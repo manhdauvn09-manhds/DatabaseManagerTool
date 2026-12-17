@@ -5,7 +5,19 @@
 
 ## NOW
 
-### 0. Next 14.2.35 -> 15.5.31 + Node 22.24.0 — CODE XONG, CHO OWNER DEPLOY
+### 0. Next 14.2.35 -> 15.5.31 + Node 22.24.0 — DA DEPLOY 2026-12-17
+
+**Deploy 2026-12-17 17:57:32 +09:00** (owner chay script), sha `d8178ca`.
+Container healthy; trong container **node v22.24.0, next 15.5.31**. Image
+moi `dbmanager:latest` = `0b61db520c40`; rollback `dbmanager:rollback` =
+`dbmanager:pre-next15-20261217-1755` = `625c8130d175` (Next 14). Origin
+`curl --compressed`: health ok:true, providers/csrf/session JSON hop le,
+`/api/saved-connections` chua login -> 403. Da bao Ops (phien OPS-MCP-80).
+
+**Moi**: `dbmanager.allin1site.com` nay nam sau **Cloudflare Access**
+(`codeprovider.cloudflareaccess.com`, app "admin-dbmanager") -> moi kiem tu
+ngoai chi thay trang Access, khong thay app. Script da sua de nhan ra dieu
+nay thay vi bao `''`.
 
 Dot va bao mat 16–17/12/2026 (Ops dieu phoi). Next 14 het ho tro, 8 loi
 Next.js ngay 15/12 (6 High) chi va tren 15.x. Do truoc khi lam (2026-12-17,
@@ -227,10 +239,11 @@ sua tay. Da xem diff, quet secret (khong co), commit va push.
 
 ## OPEN
 
-- **OPEN-6 — Next 15 chua len production.**
-  *until:* owner chay `deploy/next15-upgrade-deploy.ps1`, container healthy,
-  `node -v` = v22.24.0, next 15.5.31, dang nhap + mo 1 saved connection OK.
-  Sau do bao Ops (sha, gio, tag image) va xoa muc nay.
+- **OPEN-6 — Next 15 da deploy, chua dang nhap that.**
+  Da deploy + bao Ops (xem NOW muc 0). Con lai: dang nhap qua Cloudflare
+  Access + Google bang tai khoan that, mo 1 saved connection, duyet 1 bang.
+  *until:* owner lam xong buoc tren; hong -> `next15-upgrade-deploy.ps1 -Rollback`.
+  Giu `dbmanager:rollback` (625c8130d175) toi khi buoc nay xong.
 
 - **OPEN-7 — `next lint` deprecated o Next 15, bo o Next 16.**
   *until:* chuyen sang ESLint CLI (`npx @next/codemod@canary next-lint-to-eslint-cli .`)

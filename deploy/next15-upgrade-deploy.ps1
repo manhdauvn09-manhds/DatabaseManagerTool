@@ -48,7 +48,12 @@ function Remote([string]$cmd) {
     $ErrorActionPreference = "Continue"
     $out = & ssh $ServerAlias $cmd 2>&1
     $script:Rc = $LASTEXITCODE
-    return (($out | Out-String).Trim())
+    # stderr (vd. "Container ... Recreate" cua compose) la tien do, khong phai loi:
+    # in ra dang chu thuong thay vi khung NativeCommandError do gay hieu nham.
+    $lines = $out | ForEach-Object {
+        if ($_ -is [System.Management.Automation.ErrorRecord]) { $_.Exception.Message } else { "$_" }
+    }
+    return (($lines | Out-String).Trim())
 }
 
 function Get-HealthStatus {
@@ -191,15 +196,14 @@ $unauth = Remote "curl -s -o /dev/null -w '%{http_code}' --max-time 10 $Origin/a
 if ($unauth -eq "401" -or $unauth -eq "403") { Ok "middleware: /api/saved-connections chua dang nhap -> $unauth" }
 else { Warn "middleware: /api/saved-connections chua dang nhap -> $unauth (mong 401/403)"; $fail++ }
 
-$code = $null
-try {
-    $resp = Invoke-WebRequest -Uri $PublicUrl -MaximumRedirection 0 -UseBasicParsing -TimeoutSec 30
-    $code = [int]$resp.StatusCode
-} catch {
-    if ($_.Exception.Response) { $code = [int]$_.Exception.Response.StatusCode }
-}
-if ($code -eq 307 -or $code -eq 302 -or $code -eq 200) { Ok "$PublicUrl -> $code" }
-else { Warn "$PublicUrl -> '$code' (mong 307/302/200)"; $fail++ }
+# Do tu server bang curl (Invoke-WebRequest cua PS 5.1 tra rong khi gap redirect).
+# Tu 12/2026 site nam sau Cloudflare Access: 302 sang *.cloudflareaccess.com la
+# DUNG - Access chan truoc app, nen o day khong the noi gi ve app.
+$pub = Remote "curl -s -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 20 $PublicUrl"
+$code = ($pub -split ' ')[0]
+if ($pub -match 'cloudflareaccess\.com') { Ok "$PublicUrl -> $code Cloudflare Access (app phia sau, kiem bang dang nhap tay)" }
+elseif ($code -eq "307" -or $code -eq "302" -or $code -eq "200") { Ok "$PublicUrl -> $pub" }
+else { Warn "$PublicUrl -> '$pub' (mong 307/302/200 hoac Cloudflare Access)"; $fail++ }
 
 if ($fail -gt 0) {
     Write-Host ""
