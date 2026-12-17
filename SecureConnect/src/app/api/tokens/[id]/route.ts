@@ -7,7 +7,8 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 // DELETE /api/tokens/:id — revoke a PAT. Session-only, owner-checked.
-export async function DELETE(req: Request, { params }: { params: { id: string } }) {
+export async function DELETE(req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const a = await authorizeUser(req, "token.revoke", { rateLimitMax: 30, rateLimitWindowMs: 60_000, sessionOnly: true });
   if (!a.ok) return a.response;
   const { ctx } = a;

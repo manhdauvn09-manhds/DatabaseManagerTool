@@ -7,7 +7,8 @@ import { getTablesFromCache, setTablesToCache } from "@/lib/connections/schemaCa
 
 export const runtime = "nodejs";
 
-export async function GET(req: Request, { params }: { params: { id: string } }) {
+export async function GET(req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const a = await authorize(req, params.id, "db.tables", { allowShare: true });
   if (!a.ok) return a.response;
   const { ctx } = a;

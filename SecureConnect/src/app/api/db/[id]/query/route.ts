@@ -12,7 +12,8 @@ export const maxDuration = 35;
 const MAX_BODY_BYTES = 50 * 1024; // 50 KiB — large SQL files
 
 // POST /api/db/:id/query — Execute read-only SQL
-export async function POST(req: Request, { params }: { params: { id: string } }) {
+export async function POST(req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   // NO allowShare. This route runs arbitrary SQL, and validateSql() is a regex
   // denylist — not a boundary. On PostgreSQL (simple query protocol) and MSSQL
   // (batches) a string starting with SELECT can carry further statements after

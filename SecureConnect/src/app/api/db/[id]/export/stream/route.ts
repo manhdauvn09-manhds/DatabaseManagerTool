@@ -22,7 +22,8 @@ const MAX_STREAM_ROWS = Math.max(1000, Number(process.env.MAX_STREAM_EXPORT_ROWS
  * it can export far more rows. A single keep-alive DB connection is held for the
  * whole stream via withConnection.
  */
-export async function GET(req: Request, { params }: { params: { id: string } }) {
+export async function GET(req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const a = await authorize(req, params.id, "db.export.stream", { rateLimitMax: 5, rateLimitWindowMs: 60_000, allowShare: true });
   if (!a.ok) return a.response;
   const { ctx } = a;

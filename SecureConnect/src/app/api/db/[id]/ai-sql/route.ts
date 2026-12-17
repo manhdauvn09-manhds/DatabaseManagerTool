@@ -14,7 +14,8 @@ const MAX_PROMPT = 2000;
 const SCHEMA_TABLE_CAP = 40; // bound how many tables we introspect for context
 
 // POST /api/db/:id/ai-sql  { database, prompt }  → { sql, explanation, warnings }
-export async function POST(req: Request, { params }: { params: { id: string } }) {
+export async function POST(req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   // NO allowShare. This route does not execute SQL, so it is not the escalation
   // path db.query was — but it spends the server's LLM budget and takes free-form
   // prompt text from the caller. Neither belongs to an untrusted share-link holder.

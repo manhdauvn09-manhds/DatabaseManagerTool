@@ -10,7 +10,8 @@ export const dynamic = "force-dynamic";
 // GET /api/share/:token — resolve a share (sharee bootstrap). Any signed-in user.
 // Returns the connectionId + dbType so the read-only viewer can drive the
 // existing /api/db/:id/* read routes with an x-share-token header.
-export async function GET(req: Request, { params }: { params: { token: string } }) {
+export async function GET(req: Request, props: { params: Promise<{ token: string }> }) {
+  const params = await props.params;
   const a = await authorizeUser(req, "share.resolve", { rateLimitMax: 60, rateLimitWindowMs: 60_000 });
   if (!a.ok) return a.response;
   const { ctx } = a;
@@ -36,7 +37,8 @@ export async function GET(req: Request, { params }: { params: { token: string } 
 }
 
 // DELETE /api/share/:token — revoke. Only the owner may revoke.
-export async function DELETE(req: Request, { params }: { params: { token: string } }) {
+export async function DELETE(req: Request, props: { params: Promise<{ token: string }> }) {
+  const params = await props.params;
   const a = await authorizeUser(req, "share.revoke", { rateLimitMax: 30, rateLimitWindowMs: 60_000 });
   if (!a.ok) return a.response;
   const { ctx } = a;

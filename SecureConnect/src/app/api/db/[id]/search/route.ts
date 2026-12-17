@@ -12,7 +12,8 @@ export const maxDuration = 20;
 const MAX_BODY_BYTES = 16 * 1024; // 16 KiB — search trees are small
 
 // POST /api/db/:id/search — advanced filtered search (2-level AND/OR builder)
-export async function POST(req: Request, { params }: { params: { id: string } }) {
+export async function POST(req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const a = await authorize(req, params.id, "db.search", { rateLimitMax: 60, rateLimitWindowMs: 60_000, allowShare: true });
   if (!a.ok) return a.response;
   const { ctx } = a;

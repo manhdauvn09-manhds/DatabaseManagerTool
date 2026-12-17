@@ -1,9 +1,49 @@
 # Handoff — DBManager
 
 > Ground truth ha tang: xem `CLAUDE.md`. File nay ghi **trang thai thay doi**.
-> Cap nhat lan cuoi: **2026-11-11**.
+> Cap nhat lan cuoi: **2026-12-17**.
 
 ## NOW
+
+### 0. Next 14.2.35 -> 15.5.31 + Node 22.24.0 — CODE XONG, CHO OWNER DEPLOY
+
+Dot va bao mat 16–17/12/2026 (Ops dieu phoi). Next 14 het ho tro, 8 loi
+Next.js ngay 15/12 (6 High) chi va tren 15.x. Do truoc khi lam (2026-12-17,
+`docker exec` tren mcp-80): node v22.23.5, next 14.2.35, image `625c8130d175`.
+
+| Thay doi | File |
+|---|---|
+| next 15.5.31, react/react-dom 19.2.3, @types/react 19, eslint-config-next 15.5.31 | `SecureConnect/package.json`, lock |
+| `experimental.serverComponentsExternalPackages` -> `serverExternalPackages` | `SecureConnect/next.config.mjs` |
+| 24 route handler: `params` thanh `Promise`, `await props.params` | `src/app/api/**/[id|token]/route.ts` |
+| Ghim `node:22.24.0-alpine` ca 3 stage | `SecureConnect/Dockerfile` |
+| Script deploy + auto-rollback + `-Rollback` | `deploy/next15-upgrade-deploy.ps1` |
+
+Khong co Server Action, khong co page server dung `cookies()/headers()/searchParams`
+(moi page la client component). `next-auth` giu 5.0.0-beta.19 (peer cho phep
+next 15 / react 19).
+
+**Da kiem o local (2026-12-17, Node 24.22.3 — Next 15 build duoc tren Node 24):**
+type-check sach, lint sach, vitest **244/244**, `next build` xanh. Chay
+standalone o 127.0.0.1 voi secret test + cookie session tu mint: unauth
+`/app` -> 307 `/signin?next=`, API -> 401, cookie rac -> 401; da dang nhap:
+4 trang `/app*` 200, React 19 khong loi console; tao/doi/revoke PAT,
+PAT bi revoke -> 401, token-route tu choi PAT (sessionOnly); params async toi
+handler (`BAD_CONNECTION_ID`, `SHARE_INVALID`); nut Sign in toi
+accounts.google.com. **Chua kiem**: mo DB that (loopback bi SSRF guard chan
+o local) -> owner kiem sau deploy (OPEN-5).
+
+Server `/opt/dbmanager` o `f537a8e`, cham origin 6 commit truoc commit nay
+(`b35c565` `2374db0` `b246e89` `72d8323` `63f13c4` `0f95c6d`): chi docs,
+harness, script `deploy/`, `.gitignore` — **khong dung `SecureConnect/` hay
+`docker-compose.yml`**, deploy kem vo hai.
+
+Deploy (owner chay):
+```
+cd E:\Develop\DatabaseManagerTool
+powershell -ExecutionPolicy Bypass -File E:\Develop\DatabaseManagerTool\deploy\next15-upgrade-deploy.ps1
+```
+Rollback: them `-Rollback` (ve `dbmanager:rollback` = image Next 14 cu).
 
 ### 1. JSON API da song lai — DA DEPLOY, DA XAC NHAN
 
@@ -186,6 +226,15 @@ sua tay. Da xem diff, quet secret (khong co), commit va push.
   nhung chi khac line-ending, noi dung y nguyen nen khong vao commit.
 
 ## OPEN
+
+- **OPEN-6 — Next 15 chua len production.**
+  *until:* owner chay `deploy/next15-upgrade-deploy.ps1`, container healthy,
+  `node -v` = v22.24.0, next 15.5.31, dang nhap + mo 1 saved connection OK.
+  Sau do bao Ops (sha, gio, tag image) va xoa muc nay.
+
+- **OPEN-7 — `next lint` deprecated o Next 15, bo o Next 16.**
+  *until:* chuyen sang ESLint CLI (`npx @next/codemod@canary next-lint-to-eslint-cli .`)
+  truoc khi len Next 16.
 
 - **OPEN-1 — may dev khong chay noi Next.js.**
   Ca `next build` lan `next dev` deu crash `3221226505` (0xC0000409, stack

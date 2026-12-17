@@ -8,7 +8,8 @@ import { audit } from "@/lib/security/auditLog";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-export async function GET(req: Request, { params }: { params: { id: string } }) {
+export async function GET(req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const a = await authorizeUser(req, "saved.load", { rateLimitMax: 30, rateLimitWindowMs: 60_000, rateLimitBucket: "saved" });
   if (!a.ok) return a.response;
   const { email, ip } = a.ctx;
@@ -46,7 +47,8 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
   }
 }
 
-export async function DELETE(req: Request, { params }: { params: { id: string } }) {
+export async function DELETE(req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const a = await authorizeUser(req, "saved.delete", { rateLimitMax: 15, rateLimitWindowMs: 60_000, rateLimitBucket: "saved" });
   if (!a.ok) return a.response;
   const { email, ip } = a.ctx;

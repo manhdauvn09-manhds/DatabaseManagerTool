@@ -37,9 +37,7 @@ const nextConfig = {
   poweredByHeader: false,
   productionBrowserSourceMaps: false,
   compress: true,
-  experimental: {
-    serverComponentsExternalPackages: ["mysql2", "pg", "mssql", "ioredis"]
-  },
+  serverExternalPackages: ["mysql2", "pg", "mssql", "ioredis"],
   async headers() {
     return [
       { source: "/:path*", headers: SECURITY_HEADERS },

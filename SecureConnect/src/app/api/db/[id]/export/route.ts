@@ -13,7 +13,8 @@ export const maxDuration = 60;
 const DEFAULT_MAX = 10_000;
 const MAX_EXPORT_ROWS = Math.max(100, Number(process.env.MAX_EXPORT_ROWS ?? DEFAULT_MAX));
 
-export async function GET(req: Request, { params }: { params: { id: string } }) {
+export async function GET(req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const a = await authorize(req, params.id, "db.export", { rateLimitMax: 10, rateLimitWindowMs: 60_000 });
   if (!a.ok) return a.response;
   const { ctx } = a;

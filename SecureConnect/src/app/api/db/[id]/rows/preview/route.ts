@@ -11,7 +11,8 @@ export const dynamic = "force-dynamic";
 
 const MAX_BODY_BYTES = 64 * 1024;
 
-export async function POST(req: Request, { params }: { params: { id: string } }) {
+export async function POST(req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const a = await authorize(req, params.id, "db.rows.preview", { rateLimitMax: 30, rateLimitWindowMs: 60_000 });
   if (!a.ok) return a.response;
   const { ctx } = a;

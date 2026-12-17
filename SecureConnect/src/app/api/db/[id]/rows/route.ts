@@ -16,7 +16,8 @@ export const maxDuration = 20;
 const MAX_BODY_BYTES = 64 * 1024; // 64 KiB — covers reasonable insert payloads.
 
 // -------------------- GET (browse rows) --------------------
-export async function GET(req: Request, { params }: { params: { id: string } }) {
+export async function GET(req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const a = await authorize(req, params.id, "db.rows", { allowShare: true });
   if (!a.ok) return a.response;
   const { ctx } = a;
@@ -68,7 +69,8 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
 }
 
 // -------------------- POST (insert 1 row) --------------------
-export async function POST(req: Request, { params }: { params: { id: string } }) {
+export async function POST(req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const a = await authorize(req, params.id, "db.rows.insert", { rateLimitMax: 30, rateLimitWindowMs: 60_000, mutation: true });
   if (!a.ok) return a.response;
   const { ctx } = a;
@@ -114,7 +116,8 @@ export async function POST(req: Request, { params }: { params: { id: string } })
 }
 
 // -------------------- PUT (update with confirmation token) --------------------
-export async function PUT(req: Request, { params }: { params: { id: string } }) {
+export async function PUT(req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const a = await authorize(req, params.id, "db.rows.update", { rateLimitMax: 30, rateLimitWindowMs: 60_000, mutation: true });
   if (!a.ok) return a.response;
   const { ctx } = a;
@@ -160,7 +163,8 @@ export async function PUT(req: Request, { params }: { params: { id: string } }) 
 }
 
 // -------------------- DELETE (with confirmation token + optional backup) --------------------
-export async function DELETE(req: Request, { params }: { params: { id: string } }) {
+export async function DELETE(req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const a = await authorize(req, params.id, "db.rows.delete", { rateLimitMax: 30, rateLimitWindowMs: 60_000, mutation: true });
   if (!a.ok) return a.response;
   const { ctx } = a;
