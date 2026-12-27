@@ -17,8 +17,10 @@ if [ -f "$POLICY" ]; then
     [ -n "$ttl" ] && TTL_MIN="$ttl"
 fi
 
-# Staleness: skip if fresh.
-if [ -f "$STORE" ]; then
+# Staleness: skip if fresh. A policy edited after the store was built is stale
+# whatever its age: otherwise a project that declares its stack is still told
+# "unknown" for up to TTL minutes after doing what doctor asked.
+if [ -f "$STORE" ] && ! [ "$POLICY" -nt "$STORE" ]; then
     now=$(date +%s); mtime=$(date -r "$STORE" +%s 2>/dev/null || echo 0)
     age_min=$(( (now - mtime) / 60 ))
     if [ "$age_min" -lt "$TTL_MIN" ]; then
@@ -33,9 +35,11 @@ yaml_list() {
     [ -f "$POLICY" ] || return 0
     # The key line may carry a trailing comment; an absent/empty list must not
     # fail the script (grep exits 1 on no match and pipefail would propagate).
+    # A comment needs a space before '#' (YAML's own rule, and the PowerShell
+    # side's): without it "C#" was read as "C".
     sed -nE "/^[[:space:]]*$1:[[:space:]]*(#.*)?\$/,/^[[:space:]]*[A-Za-z_][A-Za-z0-9_]*:/p" "$POLICY" \
       | grep -E '^[[:space:]]*-[[:space:]]' \
-      | sed -E 's/^[[:space:]]*-[[:space:]]*//; s/[[:space:]]*#.*$//; s/^"//; s/"$//; s/^'\''//; s/'\''$//' \
+      | sed -E 's/^[[:space:]]*-[[:space:]]*//; s/[[:space:]]+#.*$//; s/[[:space:]]+$//; s/^"//; s/"$//; s/^'\''//; s/'\''$//' \
       || true
 }
 
@@ -101,7 +105,44 @@ IFS=$'\n' read -r -d '' -a SPEC_ARR < <(printf '%s\0' "$SPEC_CANDIDATES") || tru
 SRS=$(find_first "${SRS_ARR[@]}")
 SPEC=$(find_first "${SPEC_ARR[@]}")
 
-# Look one level down as well as at the root.
+# Tech stack, in order: what the project DECLARED, then manifest files, then
+# "unknown" (which doctor fails on purpose).
+#
+# The declaration is context.declared_tech_stack in casan-policies.yaml, shipped
+# empty, so any value in it was written by the project. contracts/project.yaml
+# also has a tech_stack, but it ships FILLED IN with the toolkit's own languages:
+# an untouched sample cannot be told from a true statement, and reading it would
+# turn "nobody declared anything" into a pass (B-153, C12/C13).
+declared_stack() {
+    local out v
+    out=$(yaml_list "declared_tech_stack")
+    if [ -z "$out" ] && [ -f "$POLICY" ]; then
+        # One-line form: declared_tech_stack: ["powershell", "wpf"]
+        v=$(tr -d '\r' < "$POLICY" | sed -nE 's/^[[:space:]]*declared_tech_stack:[[:space:]]*([^#[:space:]].*)$/\1/p' | sed -n '1p')
+        if printf '%s\n' "$v" | grep -qE '^\[[^]]*\][[:space:]]*(#.*)?$'; then
+            out=$(printf '%s\n' "$v" | sed -E 's/^\[([^]]*)\].*$/\1/' | tr ',' '\n')
+        else
+            out=$(printf '%s\n' "$v" | sed -E 's/[[:space:]]+#.*$//')
+        fi
+    fi
+    printf '%s\n' "$out" | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//; s/^"//; s/"$//; s/^'\''//; s/'\''$//'
+}
+
+STACK=()
+STACK_SOURCE=""
+while IFS= read -r _v; do
+    [ -n "$_v" ] || continue
+    # "unknown" is the failure value, not a stack: declaring it changes nothing.
+    if printf '%s\n' "$_v" | grep -qix 'unknown' \
+       || ! printf '%s\n' "$_v" | LC_ALL=C grep -qE '^[A-Za-z0-9][A-Za-z0-9 .+#/_-]*$'; then
+        echo "[context] WARN declared_tech_stack entry ignored: $_v"
+        continue
+    fi
+    STACK+=("$_v")
+done < <(declared_stack)
+[ ${#STACK[@]} -eq 0 ] || STACK_SOURCE="declared:casan-policies.yaml#context.declared_tech_stack"
+
+# Manifest files: look one level down as well as at the root.
 #
 # Root-only detection gives every MONOREPO the poison value ["unknown"], because
 # its manifests live in subdirectories. That value fails H1-4 permanently and
@@ -127,9 +168,9 @@ _detect_in() {
   return 0
 }
 
-STACK=()
-_detect_in "$HARNESS_ROOT"
+[ -n "$STACK_SOURCE" ] || _detect_in "$HARNESS_ROOT"
 for _d1 in "$HARNESS_ROOT"/*/; do
+  [ -z "$STACK_SOURCE" ] || break
   [ -d "$_d1" ] || continue
   _skip_dir "${_d1%/}" && continue
   _detect_in "${_d1%/}"
@@ -141,9 +182,20 @@ for _d1 in "$HARNESS_ROOT"/*/; do
     _detect_in "${_d2%/}"
   done
 done
-[ ${#STACK[@]} -eq 0 ] && STACK+=("unknown")
-# de-dup
-STACK=($(printf '%s\n' "${STACK[@]}" | awk '!seen[$0]++'))
+# De-dup. Manifest results are also sorted: the two shells walk directories in
+# different orders, so the same monorepo used to give ["node", "go"] in one and
+# ["go", "node"] in the other. Read line by line: a declared entry may hold a space.
+if [ -n "$STACK_SOURCE" ]; then
+    _uniq=$(printf '%s\n' "${STACK[@]}" | awk '!seen[$0]++')
+elif [ ${#STACK[@]} -gt 0 ]; then
+    STACK_SOURCE="manifest"
+    _uniq=$(printf '%s\n' "${STACK[@]}" | LC_ALL=C sort -u)
+else
+    STACK_SOURCE="none"
+    _uniq="unknown"
+fi
+STACK=()
+while IFS= read -r _v; do STACK+=("$_v"); done <<< "$_uniq"
 
 ARTIFACTS=()
 add_artifact() {
@@ -186,6 +238,7 @@ NOW=$(date -u +%Y-%m-%dT%H:%M:%SZ)
     echo "srs_path: \"$SRS\""
     echo "spec_path: \"$SPEC\""
     echo "tech_stack: [$(join_q "${STACK[@]}")]"
+    echo "tech_stack_source: \"$STACK_SOURCE\""
     echo "artifact_paths: [$(join_q "${ARTIFACTS[@]}")]"
 } > "$STORE"
 

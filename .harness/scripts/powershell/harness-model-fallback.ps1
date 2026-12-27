@@ -21,6 +21,10 @@ param(
     [string]$HarnessRoot = ""
 )
 
+# Get-HarnessPython: a python that is not the Microsoft Store stub (B-127).
+$HarnessPyLib = Join-Path $PSScriptRoot "lib-python.ps1"
+if (Test-Path -LiteralPath $HarnessPyLib) { . $HarnessPyLib }
+if (-not (Get-Command Get-HarnessPython -ErrorAction SilentlyContinue)) { function Get-HarnessPython { param([string[]]$Names = @('python', 'python3')) foreach ($n in $Names) { $c = Get-Command $n -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1; if ($c) { return $c } }; return $null } }
 if (-not $HarnessRoot) {
     $HarnessRoot = $env:HARNESS_ROOT
     if (-not $HarnessRoot) { $HarnessRoot = (Resolve-Path "$PSScriptRoot\..\..\..").Path }
@@ -46,7 +50,7 @@ else:
     print(ladder[0])
 '@
 
-$pyExe = (Get-Command python3 -ErrorAction SilentlyContinue); if (-not $pyExe) { $pyExe = Get-Command python -ErrorAction SilentlyContinue }
+$pyExe = Get-HarnessPython @('python3', 'python')
 if (-not $pyExe) { Write-Warning "[model-fallback] python not found"; exit 0 }
 $env:POL = $Policy; $env:PROFILE = $Profile; $env:FAILED = $Failed
 $next = ($py | & $pyExe.Source -).Trim()

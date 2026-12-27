@@ -29,6 +29,10 @@ param(
 # line of a .jsonl becomes unparseable to any reader doing json.loads per line
 # (od -c shows 357 273 277 before the opening brace). Reported from a consuming
 # project whose test-reports.jsonl could not be read back.
+# Get-HarnessPython: a python that is not the Microsoft Store stub (B-127).
+$HarnessPyLib = Join-Path $PSScriptRoot "lib-python.ps1"
+if (Test-Path -LiteralPath $HarnessPyLib) { . $HarnessPyLib }
+if (-not (Get-Command Get-HarnessPython -ErrorAction SilentlyContinue)) { function Get-HarnessPython { param([string[]]$Names = @('python', 'python3')) foreach ($n in $Names) { $c = Get-Command $n -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1; if ($c) { return $c } }; return $null } }
 function Add-JsonLine([string]$Path, [string]$Line) {
     $enc = New-Object System.Text.UTF8Encoding($false)
     $dir = Split-Path -Parent $Path
@@ -100,7 +104,7 @@ if (Test-Path $Policy) {
 
 # --- 2. Auto-detect if nothing declared ---
 if (-not $suites) {
-    $py = (Get-Command python3 -ErrorAction SilentlyContinue); if (-not $py) { $py = Get-Command python -ErrorAction SilentlyContinue }
+    $py = Get-HarnessPython @('python3', 'python')
     if ($py) {
         Push-Location $HarnessRoot
         $co = & $py.Source -m pytest --co -q 2>&1 | Out-String
@@ -118,6 +122,17 @@ if (-not $suites) {
 if (-not $suites) {
     if (-not $Quiet) { Write-Host "[harness-eval] No declared or auto-detected test suite — nothing to report (honest)." -ForegroundColor Yellow }
     exit 0
+}
+
+# The suite commands are plain strings handed to cmd.exe, and the shipped ones begin with
+# `python`. cmd resolves that name through PATH on its own -- so with the Microsoft Store stub
+# first on PATH (B-127) every suite printed "Python was not found", parsed as nothing, and no
+# report was written, silently, for weeks (measured 11-12: last report 18-10). Put the real
+# interpreter's folder first for THIS process and its children only.
+$pyForSuites = Get-HarnessPython @('python', 'python3')
+if ($pyForSuites -and $pyForSuites.Source) {
+    $pyDir = Split-Path -Parent $pyForSuites.Source
+    if ($pyDir -and (($env:PATH -split ';')[0] -ne $pyDir)) { $env:PATH = $pyDir + ';' + $env:PATH }
 }
 
 # --- 3. Run + parse + append ---

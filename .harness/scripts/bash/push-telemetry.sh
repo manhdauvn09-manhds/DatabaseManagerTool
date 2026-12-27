@@ -80,6 +80,20 @@ try:
 except Exception:
     facts = {}
 auth = facts.pop("auth", None) or {}
+# portal-url-khong-ep-https: portal-sync.json is committed, so a PR could point it anywhere.
+# Nothing is sent (no credential, no legacy key) to a URL that is not https or not the origin
+# this machine enrolled against. Parity with push-telemetry.ps1.
+if _fm is not None:
+    _ok, _why = _fm.check_portal_url(root, url)
+else:
+    _ok, _why = bool(re.match(r"(?i)^(https://[^/@\s]+|http://(localhost|127\.0\.0\.1|\[::1\]|[^/:@\s]+\.localhost)(:\d+)?(/|$))", url)), "portal_url is not https:// (plain http only to a loopback host)"
+if not _ok:
+    try:
+        _w = _fm.blocked_warning("push-telemetry", _why) if _fm else ""
+    except Exception:
+        _w = ""
+    print(_w or ("[push-telemetry] NOT sending: %s" % _why), file=sys.stderr)
+    sys.exit(0)
 if auth.get("checkout_id") and auth.get("checkout_credential"):
     # Bound push: the credential names the checkout; the legacy key is not sent.
     auth_headers = {"X-Checkout-Id": auth["checkout_id"], "X-Checkout-Credential": auth["checkout_credential"]}
@@ -252,6 +266,21 @@ def _resample():
     active_member = os.environ.get("HARNESS_USER") or ""
     # Union base: every row the current file already has, so anything the
     # transcript scan above has no key for is preserved untouched.
+    # B-145 rates: the resample costs tokens from token-pricing.json, like the sampler and
+    # the Codex collector (it used to carry its own $3/M in, $15/M out). No table or an
+    # unknown model -> 0 and "unpriced", never a guess (C13).
+    import sys
+    sys.path.insert(0, os.path.join(root, ".harness", "scripts", "lib"))
+    try:
+        import harness_token_rates as _rates
+        _pricing = _rates.load_pricing(_rates.rates_path(root))
+    except Exception:
+        _rates = None; _pricing = {}
+    def _cost(r):
+        if _rates is None:
+            return 0.0, "unpriced"
+        return _rates.estimate_cost(_pricing, r.get("model") or "", r["tin"], 0, r["tout"])
+    # B-145 end
     merged = _load_existing(log_path)
     for r in entries.values():
         k = r["sid"] + ":" + r["agent"]
@@ -261,11 +290,11 @@ def _resample():
             old_tokens = int(old_rec.get("tokens_in") or 0) + int(old_rec.get("tokens_out") or 0)
             if old_tokens >= new_tokens:
                 continue  # existing row (and its active_account/active_member) survives untouched
-        cost = r["tin"] / 1e6 * 3.0 + r["tout"] / 1e6 * 15.0
+        cost, basis = _cost(r)
         merged[k] = {
             "timestamp": now, "agent_name": r["agent"], "model": r["model"], "session_id": r["sid"],
             "status": "completed", "tokens_in": r["tin"], "tokens_out": r["tout"],
-            "total_tokens": r["tin"] + r["tout"], "estimated_cost_usd": round(cost, 6),
+            "total_tokens": r["tin"] + r["tout"], "estimated_cost_usd": round(cost, 6), "cost_basis": basis,
             "latency_ms": 0, "tool_calls": r["tools"],
             "start_time": r["first"] or now, "end_time": r["last"] or now,
             "active_account": active_account, "active_member": active_member,

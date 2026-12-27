@@ -38,6 +38,10 @@ param(
     [string]$Head = ""
 )
 
+# Get-HarnessPython: a python that is not the Microsoft Store stub (B-127).
+$HarnessPyLib = Join-Path $PSScriptRoot "lib-python.ps1"
+if (Test-Path -LiteralPath $HarnessPyLib) { . $HarnessPyLib }
+if (-not (Get-Command Get-HarnessPython -ErrorAction SilentlyContinue)) { function Get-HarnessPython { param([string[]]$Names = @('python', 'python3')) foreach ($n in $Names) { $c = Get-Command $n -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1; if ($c) { return $c } }; return $null } }
 $ErrorActionPreference = "Stop"
 
 if (-not $Root) { $Root = (Resolve-Path (Join-Path $PSScriptRoot "..\..\..")).Path }
@@ -55,8 +59,7 @@ if (-not (Test-Path (Join-Path $Root ".harness"))) {
     } catch { }
 }
 
-$py = Get-Command python -ErrorAction SilentlyContinue
-if (-not $py) { $py = Get-Command python3 -ErrorAction SilentlyContinue }
+$py = Get-HarnessPython
 if (-not $py) { Write-Error "python required for harness pipeline-log"; exit 3 }
 
 $lib = Join-Path $Root ".harness\scripts\lib\harness_pipeline_log.py"

@@ -92,7 +92,12 @@ $GatewayIssuer = "$HarnessRoot\gateway\src\oidc-issuer.py"
 if ((Test-Path $RolesFile) -and (Test-Path $GatewayIssuer)) {
     $DefaultRole = (Get-Content $RolesFile -Raw -Encoding utf8 | ConvertFrom-Json).default_role
     if (-not $DefaultRole) { $DefaultRole = "developer" }
-    $TokenJson = & python $GatewayIssuer --agent "session-init" --user "local" --project "harness" --role $DefaultRole --session-id $SessionId 2>$null
+    # Get-HarnessPython: a python that is not the Microsoft Store stub (B-127).
+    $HarnessPyLib = Join-Path $PSScriptRoot "lib-python.ps1"
+    if (Test-Path -LiteralPath $HarnessPyLib) { . $HarnessPyLib }
+    if (-not (Get-Command Get-HarnessPython -ErrorAction SilentlyContinue)) { function Get-HarnessPython { param([string[]]$Names = @('python', 'python3')) foreach ($n in $Names) { $c = Get-Command $n -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1; if ($c) { return $c } }; return $null } }
+    $HarnessPyExe = "python"; $hpc = Get-HarnessPython; if ($hpc) { $HarnessPyExe = $hpc.Source }
+    $TokenJson = & $HarnessPyExe $GatewayIssuer --agent "session-init" --user "local" --project "harness" --role $DefaultRole --session-id $SessionId 2>$null
     if ($TokenJson) {
         $TokenObj = $TokenJson | ConvertFrom-Json
         $env:HARNESS_AGENT_TOKEN = $TokenObj.token

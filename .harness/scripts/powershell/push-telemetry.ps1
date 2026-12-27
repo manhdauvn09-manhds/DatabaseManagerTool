@@ -23,6 +23,10 @@ param(
     [switch]$Heartbeat
 )
 
+# Get-HarnessPython: a python that is not the Microsoft Store stub (B-127).
+$HarnessPyLib = Join-Path $PSScriptRoot "lib-python.ps1"
+if (Test-Path -LiteralPath $HarnessPyLib) { . $HarnessPyLib }
+if (-not (Get-Command Get-HarnessPython -ErrorAction SilentlyContinue)) { function Get-HarnessPython { param([string[]]$Names = @('python', 'python3')) foreach ($n in $Names) { $c = Get-Command $n -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1; if ($c) { return $c } }; return $null } }
 $ErrorActionPreference = "Stop"
 
 if (-not $HarnessRoot) {
@@ -85,14 +89,28 @@ $Facts = $null
 try {
     $FactsLib = Join-Path $HarnessRoot ".harness\scripts\lib\harness_checkout_facts.py"
     if (Test-Path $FactsLib) {
-        $pyf = Get-Command python -ErrorAction SilentlyContinue
-        if (-not $pyf) { $pyf = Get-Command python3 -ErrorAction SilentlyContinue }
+        $pyf = Get-HarnessPython
         if ($pyf) {
-            $fj = (& $pyf.Source $FactsLib $HarnessRoot 2>$null) -join ""
+            $fj = (& $pyf.Source $FactsLib $HarnessRoot --portal-url "$($Config.portal_url)" 2>$null) -join ""
             if ($fj) { $Facts = $fj | ConvertFrom-Json }
         }
     }
 } catch { $Facts = $null }
+
+# portal-url-khong-ep-https: portal-sync.json is committed, so a PR could point it anywhere.
+# Nothing is sent (no credential, no legacy key) to a URL that is not https, or -- checked by the
+# shared lib -- not the origin this machine enrolled against. Without python the scheme rule
+# still applies. Parity with push-telemetry.sh.
+$PortalBlocked = ""
+$PU = "$($Config.portal_url)"
+if ($PU -notmatch '^(?i)https://[^/@\s]+' -and $PU -notmatch '^(?i)http://(localhost|127\.0\.0\.1|\[::1\]|[^/:@\s]+\.localhost)(:\d+)?(/|$)') {
+    $PortalBlocked = "portal_url is not https:// (plain http only to a loopback host)"
+}
+if ($Facts -and $Facts.portal_blocked) { $PortalBlocked = "$($Facts.portal_blocked)" }
+if ($PortalBlocked) {
+    Write-Warning "[push-telemetry] NOT sending the Portal credential: $PortalBlocked. Fix .harness/portal-sync.json, or re-enrol if the Portal really moved."
+    exit 0
+}
 
 # member_email (Portal v2 P1 1.7): names one PERSON, so it lives in the git-ignored
 # .harness/local/checkout.json, not in the committable portal-sync.json. The shared reader
@@ -103,8 +121,7 @@ $MemberFromLib = $false
 try {
     $StateLib = Join-Path $HarnessRoot ".harness\scripts\lib\harness_local_state.py"
     if (Test-Path $StateLib) {
-        $pym = Get-Command python -ErrorAction SilentlyContinue
-        if (-not $pym) { $pym = Get-Command python3 -ErrorAction SilentlyContinue }
+        $pym = Get-HarnessPython
         if ($pym) {
             $mj = (& $pym.Source $StateLib member-email $HarnessRoot 2>$null) -join ""
             if ($mj) {
@@ -147,8 +164,7 @@ if ($CheckoutCred) {
     # machine, via the shared stamp (C14) -- never per push. Names no key.
     try {
         $LegacyLib = Join-Path $HarnessRoot ".harness\scripts\lib\harness_checkout_facts.py"
-        $pyw = Get-Command python -ErrorAction SilentlyContinue
-        if (-not $pyw) { $pyw = Get-Command python3 -ErrorAction SilentlyContinue }
+        $pyw = Get-HarnessPython
         if ($pyw -and (Test-Path $LegacyLib)) {
             $lw = (& $pyw.Source $LegacyLib --legacy-warning push-telemetry 2>$null) -join ""
             if ($lw) { Write-Warning $lw }
@@ -473,6 +489,21 @@ if os.path.isdir(proot):
         active_member = os.environ.get("HARNESS_USER") or ""
         # Union base: every row the current file already has, so anything the
         # transcript scan below has no key for is preserved untouched.
+        # B-145 rates: the resample costs tokens from token-pricing.json, like the sampler and
+        # the Codex collector (it used to carry its own $3/M in, $15/M out). No table or an
+        # unknown model -> 0 and "unpriced", never a guess (C13).
+        import sys
+        sys.path.insert(0, os.path.join(root, ".harness", "scripts", "lib"))
+        try:
+            import harness_token_rates as _rates
+            _pricing = _rates.load_pricing(_rates.rates_path(root))
+        except Exception:
+            _rates = None; _pricing = {}
+        def _cost(r):
+            if _rates is None:
+                return 0.0, "unpriced"
+            return _rates.estimate_cost(_pricing, r.get("model") or "", r["tin"], 0, r["tout"])
+        # B-145 end
         merged = _load_existing(log_path)
         for r in entries.values():
             k = r["sid"] + ":" + r["agent"]
@@ -482,11 +513,11 @@ if os.path.isdir(proot):
                 old_tokens = int(old_rec.get("tokens_in") or 0) + int(old_rec.get("tokens_out") or 0)
                 if old_tokens >= new_tokens:
                     continue  # existing row (and its active_account/active_member) survives untouched
-            cost = r["tin"] / 1e6 * 3.0 + r["tout"] / 1e6 * 15.0
+            cost, basis = _cost(r)
             merged[k] = {
                 "timestamp": now, "agent_name": r["agent"], "model": r["model"], "session_id": r["sid"],
                 "status": "completed", "tokens_in": r["tin"], "tokens_out": r["tout"],
-                "total_tokens": r["tin"] + r["tout"], "estimated_cost_usd": round(cost, 6),
+                "total_tokens": r["tin"] + r["tout"], "estimated_cost_usd": round(cost, 6), "cost_basis": basis,
                 "latency_ms": 0, "tool_calls": r["tools"],
                 "start_time": r["first"] or now, "end_time": r["last"] or now,
                 "active_account": active_account, "active_member": active_member,
@@ -503,7 +534,7 @@ if os.path.isdir(proot):
             for rec in merged.values():
                 out.write(json.dumps(rec, separators=(",", ":")) + "\n")
 '@
-    $py = (Get-Command python3 -ErrorAction SilentlyContinue) ; if (-not $py) { $py = Get-Command python -ErrorAction SilentlyContinue }
+    $py = Get-HarnessPython @('python3', 'python')
     if ($py) { $env:HS_ROOT = $HarnessRoot; $rs | & $py.Source - }
 } catch { }
 
@@ -527,8 +558,7 @@ $Body = @{
         try {
             $ap = Join-Path $HarnessRoot ".harness\scripts\lib\harness_ledger_anchor.py"
             if (Test-Path $ap) {
-                $pya = Get-Command python -ErrorAction SilentlyContinue
-                if (-not $pya) { $pya = Get-Command python3 -ErrorAction SilentlyContinue }
+                $pya = Get-HarnessPython
                 if ($pya) { (& $pya.Source $ap $HarnessRoot 2>$null) -join "" } else { "" }
             } else { "" }
         } catch { "" }
@@ -544,8 +574,7 @@ $Body = @{
         try {
             $dp = Join-Path $HarnessRoot ".harness\scripts\lib\harness_doctor.py"
             if (Test-Path $dp) {
-                $py = Get-Command python -ErrorAction SilentlyContinue
-                if (-not $py) { $py = Get-Command python3 -ErrorAction SilentlyContinue }
+                $py = Get-HarnessPython
                 if ($py) { (& $py.Source $dp $HarnessRoot --json 2>$null) -join "" } else { "" }
             } else { "" }
         } catch { "" }
@@ -582,7 +611,7 @@ $Body.bundles = $Bundles
 # bundle-installed scanner lib + a python interpreter; skipped silently if absent.
 $Body.source_doc_map = ""
 $DocScan = Join-Path $HarnessRoot ".harness\scripts\lib\harness_docscan.py"
-$pyd = (Get-Command python3 -ErrorAction SilentlyContinue); if (-not $pyd) { $pyd = Get-Command python -ErrorAction SilentlyContinue }
+$pyd = Get-HarnessPython @('python3', 'python')
 if ($pyd -and (Test-Path $DocScan)) {
     try { $Body.source_doc_map = (& $pyd.Source $DocScan $HarnessRoot 2>$null | Out-String).Trim() } catch { }
 }

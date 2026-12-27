@@ -16,6 +16,10 @@
 #>
 param([string]$HarnessRoot = "")
 
+# Get-HarnessPython: a python that is not the Microsoft Store stub (B-127).
+$HarnessPyLib = Join-Path $PSScriptRoot "lib-python.ps1"
+if (Test-Path -LiteralPath $HarnessPyLib) { . $HarnessPyLib }
+if (-not (Get-Command Get-HarnessPython -ErrorAction SilentlyContinue)) { function Get-HarnessPython { param([string[]]$Names = @('python', 'python3')) foreach ($n in $Names) { $c = Get-Command $n -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1; if ($c) { return $c } }; return $null } }
 if (-not $HarnessRoot) {
     $HarnessRoot = $env:HARNESS_ROOT
     if (-not $HarnessRoot) { $HarnessRoot = (Resolve-Path "$PSScriptRoot\..\..\..").Path }
@@ -36,8 +40,12 @@ if (Test-Path $Policy) {
     } catch { }
 }
 
-# Staleness check -- skip rebuild if fresh.
-if (Test-Path $Store) {
+# Staleness check -- skip rebuild if fresh. A policy edited after the store was
+# built is stale whatever its age: otherwise a project that declares its stack is
+# still told "unknown" for up to TTL minutes after doing what doctor asked.
+$policyNewer = (Test-Path $Policy) -and (Test-Path $Store) -and
+    ((Get-Item $Policy).LastWriteTimeUtc -gt (Get-Item $Store).LastWriteTimeUtc)
+if ((Test-Path $Store) -and -not $policyNewer) {
     $ageMin = ((Get-Date) - (Get-Item $Store).LastWriteTime).TotalMinutes
     # Floor, not Round: bash has no floats and prints integer-divided minutes, so
     # rounding here made the two shells report different ages for the same file.
@@ -129,7 +137,42 @@ if (-not $specCand) { $specCand = @("*spec*.md", "SPEC*.md", "openapi*.y*ml") }
 $srs = Find-First $srsCand
 $spec = Find-First $specCand
 
-# Tech stack detection from manifest files present at root/near-root.
+# Tech stack, in order: what the project DECLARED, then manifest files, then
+# "unknown" (which doctor fails on purpose).
+#
+# The declaration is context.declared_tech_stack in casan-policies.yaml, shipped
+# empty, so any value in it was written by the project. contracts/project.yaml
+# also has a tech_stack, but it ships FILLED IN with the toolkit's own languages:
+# an untouched sample cannot be told from a true statement, and reading it would
+# turn "nobody declared anything" into a pass (B-153, C12/C13).
+$StackPattern = '^[A-Za-z0-9][A-Za-z0-9 .+#/_-]*$'
+$stack = @()
+$stackSource = ""
+$declared = @(Get-YamlList "declared_tech_stack")
+if ($declared.Count -eq 0 -and (Test-Path $Policy)) {
+    # One-line form: declared_tech_stack: ["powershell", "wpf"]
+    foreach ($line in Get-Content $Policy -Encoding utf8) {
+        if ($line -cmatch '^\s*declared_tech_stack:\s*([^#\s].*)$') {
+            $v = $matches[1]
+            if ($v -match '^\[([^\]]*)\]\s*(#.*)?$') { $declared = @($matches[1] -split ',') }
+            else { $declared = @($v -replace '\s+#.*$', '') }
+            break
+        }
+    }
+}
+foreach ($v in $declared) {
+    $v = "$v".Trim().Trim('"').Trim("'")
+    if (-not $v) { continue }
+    # "unknown" is the failure value, not a stack: declaring it changes nothing.
+    if ($v -eq "unknown" -or $v -notmatch $StackPattern) {
+        Write-Output "[context] WARN declared_tech_stack entry ignored: $v"
+        continue
+    }
+    if ($stack -cnotcontains $v) { $stack += $v }
+}
+if ($stack.Count -gt 0) { $stackSource = "declared:casan-policies.yaml#context.declared_tech_stack" }
+
+# Manifest files present at root/near-root.
 # Look one level down as well as at the root.
 #
 # Root-only detection gives every MONOREPO the poison value ["unknown"], because
@@ -154,12 +197,14 @@ $MarkerStack = [ordered]@{
 }
 $SkipDirs = @("node_modules", ".git", ".venv", "venv", "vendor", "dist", "build", "__pycache__", ".harness")
 
-$searchDirs = @($HarnessRoot)
-Get-ChildItem -Path $HarnessRoot -Directory -ErrorAction SilentlyContinue | ForEach-Object {
-    if ($SkipDirs -notcontains $_.Name -and -not $_.Name.StartsWith(".")) { $searchDirs += $_.FullName }
+$searchDirs = @()
+if (-not $stackSource) {
+    $searchDirs += $HarnessRoot
+    Get-ChildItem -Path $HarnessRoot -Directory -ErrorAction SilentlyContinue | ForEach-Object {
+        if ($SkipDirs -notcontains $_.Name -and -not $_.Name.StartsWith(".")) { $searchDirs += $_.FullName }
+    }
 }
 
-$stack = @()
 foreach ($d in $searchDirs) {
     foreach ($marker in $MarkerStack.Keys) {
         if (Test-Path (Join-Path $d $marker)) { $stack += $MarkerStack[$marker] }
@@ -175,8 +220,17 @@ foreach ($d in $searchDirs) {
         }
     }
 }
-if (-not $stack) { $stack = @("unknown") }
-$stack = $stack | Select-Object -Unique
+if (-not $stackSource) {
+    if ($stack) {
+        # Sorted: the two shells walk directories in different orders, so the same
+        # monorepo used to give ["node", "go"] in one and ["go", "node"] in the other.
+        $stack = @(Sort-Ordinal @($stack | Select-Object -Unique))
+        $stackSource = "manifest"
+    } else {
+        $stack = @("unknown")
+        $stackSource = "none"
+    }
+}
 
 # Artifact dirs, resolved from config (C2). A glob match that is a directory
 # contributes itself; a match that is a FILE contributes its parent dir -- that
@@ -226,6 +280,7 @@ $lines += "generated_at: `"$now`""
 $lines += "srs_path: `"$srs`""
 $lines += "spec_path: `"$spec`""
 $lines += "tech_stack: [$(( $stack | ForEach-Object { '`"' + $_ + '`"' }) -join ', ')]"
+$lines += "tech_stack_source: `"$stackSource`""
 $lines += "artifact_paths: [$(( $artifacts | ForEach-Object { '`"' + $_ + '`"' }) -join ', ')]"
 $Utf8NoBom = New-Object System.Text.UTF8Encoding($false)
 [System.IO.File]::WriteAllText($Store, ($lines -join "`n") + "`n", $Utf8NoBom)
@@ -238,7 +293,7 @@ Write-Output "[context] built pipeline-context.yaml (stack=$($stack -join '/'); 
 # H1 RAG-lite -- (re)build the retrieval index over context sources (best-effort).
 $Rag = "$HarnessRoot\.harness\scripts\lib\harness_rag.py"
 if (Test-Path $Rag) {
-    $py = (Get-Command python3 -ErrorAction SilentlyContinue); if (-not $py) { $py = Get-Command python -ErrorAction SilentlyContinue }
+    $py = Get-HarnessPython @('python3', 'python')
     if ($py) { $env:HARNESS_ROOT = $HarnessRoot; try { & $py.Source $Rag index --root $HarnessRoot } catch { } }
 }
 exit 0

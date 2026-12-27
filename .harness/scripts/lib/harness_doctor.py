@@ -86,10 +86,208 @@ def _git(root, *args):
         return ""
 
 
+def _ci_server_summary(root):
+    """The server-side CI run for THIS HEAD, or None.
+
+    12-11-2026: GitHub-hosted runners are blocked on billing and the operator decided not
+    to pay; the same job commands run on mcp-80 (tools/dev/ci-on-server) and the server's
+    summary.json is committed as docs/_parts/ci-on-server/<sha12>.json. It counts only for
+    the exact commit it names -- a summary for another sha proves nothing about HEAD (C12),
+    and the detail always names the file (C13)."""
+    head = _git_head(root)
+    if not head:
+        return None
+    s = _read_server_summary(root, head)
+    if s is None:
+        # A commit that changes nothing the CI workflow triggers on (the evidence file itself,
+        # Handoff.md, CHANGELOG...) would not get a GitHub run either; the newest ancestor that
+        # DID need CI carries the honest verdict. Walk at most 5 such commits; any commit that
+        # touches a trigger path is untested code and stops the walk.
+        ref = "HEAD"
+        for _ in range(5):
+            if _changes_need_ci(root, ref):
+                break
+            parent = _git_head(root, ref + "~1")
+            if not parent:
+                break
+            s = _read_server_summary(root, parent)
+            if s is not None:
+                s["_note"] = ("HEAD %s changes no CI trigger path since %s; verdict is for that commit"
+                              % (head[:12], parent[:12]))
+                break
+            ref = ref + "~1"
+    return s
+
+
+def _read_server_summary(root, sha):
+    p = os.path.join(root, "docs", "_parts", "ci-on-server", sha[:12] + ".json")
+    try:
+        with open(p, encoding="utf-8-sig") as f:
+            s = json.load(f)
+    except (OSError, ValueError):
+        return None
+    if not isinstance(s, dict) or not str(s.get("sha") or "").startswith(sha[:12]):
+        return None
+    s["_path"] = os.path.relpath(p, root).replace("\\", "/")
+    return s
+
+
+def _ssh_keygen():
+    """ssh-keygen that can run -Y verify: PATH, then Windows' OpenSSH, then Git for Windows."""
+    cands = [shutil.which("ssh-keygen")]
+    if os.environ.get("SystemRoot"):
+        cands.append(os.path.join(os.environ["SystemRoot"], "System32", "OpenSSH", "ssh-keygen.exe"))
+    git = shutil.which("git")
+    if git:
+        cands.append(os.path.join(os.path.dirname(os.path.dirname(git)), "usr", "bin", "ssh-keygen.exe"))
+    for c in cands:
+        if c and os.path.isfile(c):
+            return c
+    return None
+
+
+def _evidence_signature(root, s):
+    """B-155: ("signed" | "unsigned" | "bad" | "unverifiable", reason) for a server-CI evidence file.
+
+    The evidence is a JSON file in the repo: anyone who can push can write one that says pass.
+    ship-bundle signs it with the release key (namespace harness-ci-evidence); only a signature
+    that verifies against tools/dev/ci-on-server/allowed_signers makes it count (C12, C13)."""
+    path = os.path.join(root, s["_path"])
+    sig = path + ".sig"
+    pin = os.path.join(root, "tools", "dev", "ci-on-server", "allowed_signers")
+    if not os.path.isfile(sig):
+        return "unsigned", "%s.sig is missing" % s["_path"]
+    if not os.path.isfile(pin):
+        return "unverifiable", "no signer pin at tools/dev/ci-on-server/allowed_signers"
+    tool = _ssh_keygen()
+    if not tool:
+        return "unverifiable", "ssh-keygen not found"
+    try:
+        with open(path, "rb") as fh:
+            data = fh.read()
+        p = subprocess.run([tool, "-Y", "verify", "-f", pin, "-I", "harness-release",
+                            "-n", "harness-ci-evidence", "-s", sig],
+                           input=data, capture_output=True, timeout=15)
+    except (OSError, subprocess.SubprocessError) as e:
+        return "unverifiable", "ssh-keygen failed to run (%s)" % e
+    if p.returncode == 0:
+        return "signed", "signature verifies (harness-release)"
+    err = (p.stderr or p.stdout or b"").decode("utf-8", "replace").strip().splitlines()
+    return "bad", "signature does NOT verify (%s)" % (err[0] if err else "exit %d" % p.returncode)
+
+
+# The push path filter of policy-ci.yml (read from the file when present): a commit that
+# touches none of these would not get a run on GitHub either.
+_CI_TRIGGER_PATHS = (".harness/**", "bundles/**", "contracts/**", "gateway/**", "tests/**", "tools/**",
+                     "portal/**", ".github/workflows/**", "docs/design/**")
+
+
+def _ci_trigger_paths(root):
+    p = os.path.join(root, ".github", "workflows", "policy-ci.yml")
+    try:
+        with open(p, encoding="utf-8-sig") as f:
+            txt = f.read()
+    except OSError:
+        return list(_CI_TRIGGER_PATHS)
+    m = re.search(r"^\s*push:\s*\n(?:.*\n)*?\s*paths:\s*\n((?:\s*-\s*'[^']+'\s*\n)+)", txt, re.M)
+    if not m:
+        return list(_CI_TRIGGER_PATHS)
+    globs = re.findall(r"-\s*'([^']+)'", m.group(1))
+    return globs or list(_CI_TRIGGER_PATHS)
+
+
+def _glob_hit(path, glob):
+    if glob.endswith("/**"):
+        return path.startswith(glob[:-3] + "/")
+    import fnmatch
+    return fnmatch.fnmatch(path, glob)
+
+
+def _changes_need_ci(root, ref="HEAD"):
+    """True when the commit at `ref` touches a path the CI workflow triggers on (or when git
+    cannot say -- unknown must not read as 'no CI needed')."""
+    try:
+        p = subprocess.run(["git", "-C", root, "diff", "--name-only", ref + "~1", ref],
+                           capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        return True
+    if p.returncode != 0:
+        return True
+    files = [l.strip().replace("\\", "/") for l in (p.stdout or "").splitlines() if l.strip()]
+    globs = _ci_trigger_paths(root)
+    return any(_glob_hit(f, g) for f in files for g in globs)
+
+
+def _git_head(root, ref="HEAD"):
+    try:
+        p = subprocess.run(["git", "-C", root, "rev-parse", "--verify", "--quiet", ref], capture_output=True, text=True, timeout=10)
+        return (p.stdout or "").strip() if p.returncode == 0 else ""
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def _ci_state(root):
+    """GitHub's answer, overlaid with the server-side run for this exact HEAD when GitHub
+    cannot vouch for it (fail / none / unknown). A server pass is reported with its
+    source; a server fail is a fail that names the jobs."""
+    state, detail = _ci_last_run(root)
+    if state == "pass":
+        return state, detail
+    s = _ci_server_summary(root)
+    if not s:
+        return state, detail
+    jobs = s.get("jobs") or {}
+    note = (" (%s)" % s["_note"]) if s.get("_note") else ""
+    if s.get("verdict") == "pass":
+        sig_state, sig_why = _evidence_signature(root, s)
+        if sig_state != "signed":
+            # Not counted: an unsigned (or tampered) pass is a claim, not proof. GitHub's answer stands.
+            return state, ("%s; server evidence %s says pass but is NOT counted: %s"
+                           % (detail, s["_path"], sig_why))
+        skipped = sum(int(r.get("skipped") or 0) for r in jobs.values() if isinstance(r, dict))
+        skip_note = (", %d test(s) skipped on that host (the Windows-only ones do not run there)" % skipped) if skipped else ""
+        return "pass", ("server CI on %s for %s: %d job(s) pass%s [source %s, %s]%s; GitHub: %s"
+                        % (s.get("host", "?"), str(s.get("sha", ""))[:12], len(jobs), skip_note, s["_path"],
+                           sig_why, note, detail))
+    failed = [n for n, r in jobs.items() if isinstance(r, dict) and r.get("status") == "fail"]
+    return "fail", ("server CI on %s for HEAD %s FAILED: %s [source %s]; GitHub: %s"
+                    % (s.get("host", "?"), str(s.get("sha", ""))[:12], ", ".join(failed) or "verdict fail", s["_path"], detail))
+
+
+_HARNESS_WF_FILENAMES = ("tests.yml", "harness-gate.yml")
+_HARNESS_WF_MARKERS = ("harness_policy_check", "harness_doctor", "harness_redteam",
+                       "harness-eval", "harness_golden", "tests/doctor", "tests/policy",
+                       ".harness/scripts")
+
+
+def _harness_workflow_names(root):
+    """Display names (`name:`) of the workflows that run a harness suite -- the same files
+    the `ci gates` check counts. A workflow with no `name:` is known to GitHub by its path."""
+    names = []
+    wf = os.path.join(root, ".github", "workflows")
+    if not os.path.isdir(wf):
+        return names
+    for f in sorted(os.listdir(wf)):
+        if not f.endswith((".yml", ".yaml")):
+            continue
+        try:
+            with open(os.path.join(wf, f), encoding="utf-8-sig", errors="replace") as fh:
+                body = fh.read()
+        except OSError:
+            continue
+        if f not in _HARNESS_WF_FILENAMES and not any(m in body for m in _HARNESS_WF_MARKERS):
+            continue
+        m = re.search(r"(?m)^name:[ \t]*(.+?)[ \t]*$", body)
+        names.append(m.group(1).strip("'\"") if m else ".github/workflows/" + f)
+    return names
+
+
 def _ci_last_run(root):
     """-> (state, detail). state ∈ pass | fail | none | unknown.
 
-    Asks `gh` for the most recent workflow run. Four outcomes, kept apart
+    Asks `gh` for the most recent run OF A HARNESS WORKFLOW (B-144: it used to take the
+    newest run of any workflow, and a green Dependabot run stood in for the gate) and
+    names the commit that run was for. Four outcomes, kept apart
     because three of them get confused constantly:
 
       pass     a run completed successfully — the gate is proven to work
@@ -112,8 +310,8 @@ def _ci_last_run(root):
         return "unknown", "gh is not installed"
     try:
         p = subprocess.run(
-            [gh, "run", "list", "--limit", "1",
-             "--json", "conclusion,status,name,createdAt,headBranch"],
+            [gh, "run", "list", "--limit", "40",
+             "--json", "conclusion,status,name,workflowName,createdAt,headBranch,headSha,event"],
             cwd=root, capture_output=True, text=True, timeout=6,
         )
     except Exception as e:
@@ -132,14 +330,51 @@ def _ci_last_run(root):
         return "unknown", "gh returned output that is not JSON"
     if not runs:
         return "none", "no workflow runs"
+    names = _harness_workflow_names(root)
+    if names:
+        mine = [r for r in runs if (r.get("workflowName") or r.get("name")) in names]
+        if not mine:
+            r = runs[0]
+            return "none", ("no run of %s among the last %d runs (the newest is '%s', %s, which is not the gate)"
+                            % (" / ".join(names), len(runs), r.get("workflowName") or r.get("name") or "?",
+                               (r.get("createdAt") or "")[:16]))
+        runs = mine
+    # B-154: only a run of the DEFAULT branch proves the gate for it. A pull-request run tests
+    # code that is not merged (on 26-12 the newest Policy-CI run was a Dependabot PR), and a
+    # push to another branch tests other code. When the default branch cannot be established,
+    # pull-request runs are still dropped and the detail says the branch is unknown (C13).
+    default, _src = _default_branch(root)
+    pr_events = ("pull_request", "pull_request_target", "merge_group")
+    branch_runs = [r for r in runs if (r.get("event") or "") not in pr_events
+                   and (not default or (r.get("headBranch") or "") == default)]
+    if not branch_runs:
+        r = sorted(runs, key=lambda r: r.get("createdAt") or "", reverse=True)[0]
+        return "none", ("no run of %s on %s among the last %d runs (the newest is on '%s', %s%s, "
+                        "which proves nothing about %s)"
+                        % (" / ".join(names) if names else "the gate", default or "a branch (default branch unknown)",
+                           len(runs), r.get("headBranch") or "?", r.get("event") or "?",
+                           ", " + (r.get("createdAt") or "")[:16], default or "the default branch"))
+    runs = sorted(branch_runs, key=lambda r: r.get("createdAt") or "", reverse=True)
     r = runs[0]
     when = (r.get("createdAt") or "")[:16]
-    who = "%s on %s" % (r.get("name") or "?", r.get("headBranch") or "?")
+    who = "%s on %s%s" % (r.get("workflowName") or r.get("name") or "?", r.get("headBranch") or "?",
+                          "" if default else " (default branch unknown)")
+    sha = (r.get("headSha") or "")
+    head = _git_head(root)
+    if not sha:
+        what = ""
+    elif head and sha == head:
+        what = " for HEAD %s" % sha[:7]
+    elif head:
+        what = (" for %s, not HEAD %s (no run for HEAD: a commit outside the workflow's path "
+                "filter starts none)" % (sha[:7], head[:7]))
+    else:
+        what = " for %s" % sha[:7]
     if r.get("status") != "completed":
-        return "unknown", "latest run (%s, %s) is still %s" % (who, when, r.get("status"))
+        return "unknown", "latest run (%s, %s)%s is still %s" % (who, when, what, r.get("status"))
     if r.get("conclusion") == "success":
-        return "pass", "latest run %s succeeded (%s)" % (who, when)
-    return "fail", "latest run %s concluded '%s' (%s)" % (who, r.get("conclusion"), when)
+        return "pass", "latest run %s succeeded (%s)%s" % (who, when, what)
+    return "fail", "latest run %s concluded '%s' (%s)%s" % (who, r.get("conclusion"), when, what)
 
 
 def _default_branch(root):
@@ -307,8 +542,8 @@ def _c15_handoff(root):
 
 def _c16_worktrees(root):
     """C16: worktrees besides main within worktrees.max_extra, none left behind
-    after a merge, none abandoned. WARN at worst, never FAIL (C14); `unknown`
-    (INFO) when git cannot list them (C12)."""
+    after a merge, none abandoned. FAIL by default since 12-11 (worktrees.doctor_grade:
+    warn softens it); `unknown` (INFO) when git cannot list them (C12)."""
     label = "worktrees (C16)"
     try:
         import harness_worktree as HW
@@ -324,12 +559,15 @@ def _c16_worktrees(root):
         yield INFO, label, "unknown: `git worktree list` unreadable here -- budget not checked."
         return
     over, ex, lines = r
+    # 12-11: a breach is FAIL unless the project sets worktrees.doctor_grade: warn
+    # (operator decision -- "finished means on main and the folder gone").
+    grade = WARN if cfg.get("doctor_grade") == "warn" else FAIL
     if over:
-        yield WARN, label, ("%d worktree(s) besides main, limit %d -- finish one "
-                            "(harness-worktree finish): %s" % (len(ex), cfg["max_extra"],
-                                                              "; ".join(HW._short(w) for w in ex)))
+        yield grade, label, ("%d worktree(s) besides main, limit %d -- finish one "
+                             "(harness-worktree finish): %s" % (len(ex), cfg["max_extra"],
+                                                               "; ".join(HW._short(w) for w in ex)))
     if lines:
-        yield WARN, label, "left behind: " + " | ".join(lines)
+        yield grade, label, "left behind: " + " | ".join(lines)
     if not over and not lines:
         yield OK, label, "%d/%d worktree(s) besides main, none merged-and-kept or abandoned." % (
             len(ex), cfg["max_extra"])
@@ -396,6 +634,40 @@ def _ignored_on_ci(label, rel):
         "not checkable on a CI runner: %s is gitignored in this repo (git check-ignore), so a "
         "clone never holds it and its absence here says nothing. Unproven here, not passing -- "
         "run harness doctor on the workstation where the bundle was installed for this line." % rel)
+
+
+_TS_RE = re.compile(r"(\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)")
+
+
+def _parse_ts(text):
+    """ISO-ish timestamp -> aware datetime (UTC), or None. A naive stamp is taken as
+    local time, which is what every hook writes when it omits the offset."""
+    m = _TS_RE.search(str(text or ""))
+    if not m:
+        return None
+    s = m.group(1).replace(" ", "T")
+    s = re.sub(r"(\.\d{6})\d+", r"\1", s)        # PowerShell writes 7 fractional digits
+    if s.endswith("Z"):
+        s = s[:-1] + "+00:00"
+    try:
+        d = datetime.datetime.fromisoformat(s)
+    except ValueError:
+        return None
+    if d.tzinfo is None:
+        d = d.astimezone()
+    return d.astimezone(datetime.timezone.utc)
+
+
+def _line_ts(line):
+    """The timestamp of one hook-errors.log line: JSON `timestamp`, else a leading
+    `[...]` or any ISO stamp in the text; None when there is none (counted as live)."""
+    try:
+        j = json.loads(line)
+        if isinstance(j, dict) and j.get("timestamp"):
+            return _parse_ts(j["timestamp"])
+    except Exception:
+        pass
+    return _parse_ts(line)
 
 
 def _not_here(label, rel):
@@ -570,6 +842,20 @@ def run(root, ci=False):
                 % (len(fake), len(errs), why))
         else:
             yield OK, "log integrity (C14)", "no known false-positive signature in hook-errors.log."
+        # Live vs acknowledged: `agentops.hook_errors_acknowledged_through` in
+        # casan-policies.yaml is a timestamp; entries at or before it were read and
+        # handled, and they STAY in the log (C14: never delete diagnostics to quiet a
+        # file). Only newer entries are live. Before 13-11 every historical error was
+        # reported as live forever, and a warning that never clears gets ignored.
+        ack_raw, ack = "", None
+        try:
+            import harness_handoff as HH
+            ack_raw = str((HH.read_config(root, block="agentops") or {})
+                          .get("hook_errors_acknowledged_through") or "")
+        except Exception:
+            ack_raw = ""
+        if ack_raw:
+            ack = _parse_ts(ack_raw)
         if real:
             last = real[-1]
             try:
@@ -577,7 +863,30 @@ def run(root, ci=False):
                 last = "%s: %s" % (j.get("hook", "?"), j.get("error", "")[:80])
             except Exception:
                 last = last[:90]
-            yield WARN, "hook errors", "%d genuine error(s) recorded — most recent: %s" % (len(real), last)
+            if ack_raw and ack is None:
+                yield WARN, "hook errors", (
+                    "%d genuine error(s) recorded — most recent: %s. (agentops."
+                    "hook_errors_acknowledged_through = %r is not a timestamp, so nothing "
+                    "is acknowledged.)" % (len(real), last, ack_raw))
+            elif ack is not None and ack > datetime.datetime.now(datetime.timezone.utc):
+                yield WARN, "hook errors", (
+                    "%d genuine error(s) recorded — most recent: %s. (agentops."
+                    "hook_errors_acknowledged_through = %s is in the FUTURE: a mark cannot "
+                    "acknowledge errors not yet written, C14 — ignored.)" % (len(real), last, ack_raw))
+            elif ack is not None:
+                live = [l for l in real if (_line_ts(l) is None) or (_line_ts(l) > ack)]
+                acked = len(real) - len(live)
+                if live:
+                    yield WARN, "hook errors", (
+                        "%d live error(s) after %s (%d older acknowledged, kept in the log) — "
+                        "most recent: %s" % (len(live), ack_raw, acked, last))
+                else:
+                    yield OK, "hook errors", (
+                        "0 live since %s; %d older error(s) acknowledged in casan-policies.yaml "
+                        "(agentops.hook_errors_acknowledged_through), log untouched (C14)."
+                        % (ack_raw, acked))
+            else:
+                yield WARN, "hook errors", "%d genuine error(s) recorded — most recent: %s" % (len(real), last)
         else:
             yield OK, "hook errors", "none recorded."
     else:
@@ -596,11 +905,19 @@ def run(root, ci=False):
         m = re.search(r'tech_stack:\s*\[?\s*"?unknown"?\s*\]?', txt)
         has_srs = bool(re.search(r'srs_path:\s*\S', txt))
         if m:
-            yield FAIL, "context (H1)", "tech_stack is [\"unknown\"] — this fails H1-4 permanently and silently. Fill it in."
+            yield FAIL, "context (H1)", (
+                "tech_stack is [\"unknown\"] — no manifest file was found and the project declared "
+                "none; this fails H1-4. Declare it in .harness/control/casan-policies.yaml → "
+                "context.declared_tech_stack, e.g. [\"powershell\", \"wpf\"]; the next SessionStart "
+                "(or harness-context-build) picks it up. Do not edit pipeline-context.yaml (it is "
+                "rebuilt), and contracts/project.yaml is not read: it ships with sample values.")
         elif not has_srs:
             yield WARN, "context (H1)", "present but srs_path not set — H1 partial."
         else:
-            yield OK, "context (H1)", "present, tech_stack set, srs_path set."
+            # C13: say where the value came from. A store built before 1.8.46 has no source.
+            src = re.search(r'^tech_stack_source:\s*"?([^"\r\n]+)', txt, re.M)
+            yield OK, "context (H1)", "present, tech_stack set%s, srs_path set." % (
+                " (source: %s)" % src.group(1).strip() if src else "")
 
     # 5) casan-policies — the file most scoring criteria read.
     pol = os.path.join(H, "control", "casan-policies.yaml")
@@ -682,10 +999,8 @@ def run(root, ci=False):
     # matching is what finds a gate somebody wrote themselves. Recognising only
     # the first is what made this repo's policy-ci.yml -- eight jobs running the
     # harness suites -- report as "no harness workflows installed".
-    HARNESS_FILENAMES = ("tests.yml", "harness-gate.yml")
-    HARNESS_MARKERS = ("harness_policy_check", "harness_doctor", "harness_redteam",
-                       "harness-eval", "harness_golden", "tests/doctor", "tests/policy",
-                       ".harness/scripts")
+    HARNESS_FILENAMES = _HARNESS_WF_FILENAMES
+    HARNESS_MARKERS = _HARNESS_WF_MARKERS
     harness_wf = []
     if os.path.isdir(wf):
         for f in sorted(os.listdir(wf)):
@@ -894,7 +1209,7 @@ def run(root, ci=False):
         # comfortable "cannot verify from here". Unproven and failing look the
         # same from a distance, which is precisely why C12 forbids resting there
         # when the fact is obtainable.
-        state, detail = _ci_last_run(root)
+        state, detail = _ci_state(root)
         if state == "pass":
             proven.append("ci (%s)" % detail)
         elif state == "fail":
@@ -905,9 +1220,13 @@ def run(root, ci=False):
                 "and it reads identically to an unproven one on any screen that only tracks "
                 "'evidence present'." % detail)
             unproven.append("ci (installed and running, but failing — see the 'ci runs' line)")
-        elif state == "none":
+        elif state == "none" and detail == "no workflow runs":
             unproven.append("ci (%s installed; gh reached the repo and it has NO runs at all — "
                             "the workflow has never fired)" % ", ".join(harness_wf))
+        elif state == "none":
+            # B-154: runs exist, just none that prove the gate (another workflow, a pull
+            # request, another branch). "never fired" would be false here (C14).
+            unproven.append("ci (%s installed; gh reached the repo, but %s)" % (", ".join(harness_wf), detail))
         else:
             # "unknown": gh missing, not logged in, or pointed at an account that
             # cannot see this repo. Kept apart from "no runs" on purpose -- the
@@ -1385,6 +1704,17 @@ def run(root, ci=False):
                     "git, which tracks .harness/. Re-install the bundle, then COMMIT it, or the next "
                     "checkout restores the old copy again%s."
                     % (drifted, checked, version, ", ".join(examples), note))
+            elif [p for p in unresolved if p.startswith(".harness/scripts/")]:
+                # B-137: the guard's own code is two versions. 24hHotnewsAI 12-12-2026 kept an
+                # older harness_sensitivity.py beside the new harnessd.py; the daemon called a
+                # helper the old file lacked and its sensitivity step failed open, silently.
+                guard = [p for p in unresolved if p.startswith(".harness/scripts/")]
+                yield FAIL, "bundle integrity", (
+                    "the v%s install is PARTIAL and %d of the files it did NOT apply are the guard's own "
+                    "code (%s). The hooks now run a mix of two versions: a step that calls something "
+                    "the older file lacks can fail open with no error. Compare each with its <file>.new, "
+                    "adopt the shipped copy unless the project really changed it, and re-install%s."
+                    % (version, len(guard), _names(guard), note))
             elif unresolved:
                 yield WARN, "bundle integrity", (
                     "the v%s install is PARTIAL: %d file(s) were not applied%s. The %d installed "
@@ -1397,6 +1727,77 @@ def run(root, ci=False):
                     (" (%d empty/unhashed file(s) not compared)" % unverifiable) if unverifiable else "")
         except Exception as e:
             yield WARN, "bundle integrity", "could not verify bundle files: %s" % e
+
+    # B-146: is the guard daemon there? The hooks are http calls to it; when it is down the
+    # tool call goes ahead unchecked and no other check here would notice.
+    port = _daemon_hook_port(root)
+    if port:
+        if ci:
+            yield INFO, "guard daemon", "not checkable on a CI runner: harnessd runs on a developer machine (port %d)." % port
+        else:
+            h = _daemon_health(port)
+            disk = _daemon_disk_version(root)
+            if not h:
+                yield WARN, "guard daemon", (
+                    "harnessd does not answer on loopback port %d. The PreToolUse/PostToolUse hooks are http "
+                    "calls to it: while it is down, the tool calls of an open Claude Code session are not being "
+                    "checked. SessionStart starts it; to start it now: `python .harness/scripts/lib/harnessd.py ensure`."
+                    % port)
+            elif disk and _vt(h.get("version")) < _vt(disk):
+                yield WARN, "guard daemon", (
+                    "harnessd on port %d runs v%s but the file on disk is v%s -- the newer rules are not in "
+                    "force until it restarts (it restarts itself on the next SessionStart)."
+                    % (port, h.get("version"), disk))
+            else:
+                yield OK, "guard daemon", "harnessd v%s answers on loopback port %d (%s pre-tool calls, %s denied since it started)." % (
+                    h.get("version", "?"), port, (h.get("counts") or {}).get("pre", "?"), (h.get("counts") or {}).get("deny", "?"))
+
+
+_LOOPBACK = ".".join(["127", "0", "0", "1"])
+
+
+def _daemon_hook_port(root):
+    """The port the PreToolUse http hook in .claude/settings.json points at, or 0 when the
+    hooks are not http calls to a local daemon (older wiring: nothing to ask)."""
+    try:
+        with open(os.path.join(root, ".claude", "settings.json"), encoding="utf-8-sig") as f:
+            cfg = json.load(f)
+    except (OSError, ValueError):
+        return 0
+    prefix = "http://%s:" % _LOOPBACK
+    for group in ((cfg.get("hooks") or {}).get("PreToolUse") or []):
+        for h in (group.get("hooks") or []):
+            url = str(h.get("url") or "")
+            if h.get("type") == "http" and url.startswith(prefix):
+                m = re.match(r"^(\d+)/hook/", url[len(prefix):])
+                if m:
+                    return int(m.group(1))
+    return 0
+
+
+def _daemon_health(port):
+    try:
+        import urllib.request
+        with urllib.request.urlopen("http://%s:%d/health" % (_LOOPBACK, int(port)), timeout=1.5) as r:
+            return json.loads(r.read().decode("utf-8"))
+    except Exception:  # noqa: BLE001 -- down, refused, slow: all "does not answer"
+        return None
+
+
+def _daemon_disk_version(root):
+    try:
+        with open(os.path.join(root, ".harness", "scripts", "lib", "harnessd.py"), encoding="utf-8-sig") as f:
+            m = re.search(r'(?m)^VERSION = "([0-9.]+)"', f.read(8000))
+        return m.group(1) if m else ""
+    except OSError:
+        return ""
+
+
+def _vt(v):
+    try:
+        return tuple(int(x) for x in str(v or "0").split("."))
+    except ValueError:
+        return (0,)
 
 
 def as_json(root, ci=False):

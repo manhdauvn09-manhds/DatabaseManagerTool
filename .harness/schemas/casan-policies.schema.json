@@ -39,6 +39,11 @@
             "type": "string"
           }
         },
+        "declared_tech_stack": {
+          "type": "array",
+          "description": "Technologies the project states for itself; non-empty wins over manifest detection in harness-context-build. Ships empty.",
+          "items": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9 .+#/_-]*$", "not": { "pattern": "^[Uu][Nn][Kk][Nn][Oo][Ww][Nn]$" } }
+        },
         "clean_on_stale": {
           "type": "boolean"
         }
@@ -189,6 +194,17 @@
         "ignore_paths": { "type": "array", "items": { "type": "string" } }
       }
     },
+    "write_scope": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "C17 Write scope. Missing section = defaults; only enabled:false disables.",
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "allow_claude_memory": { "type": "boolean" },
+        "detect_new_entries": { "type": "boolean" },
+        "extra_allowed": { "type": "array", "items": { "type": "string", "minLength": 1 } }
+      }
+    },
     "worktrees": {
       "type": "object",
       "additionalProperties": false,
@@ -200,7 +216,22 @@
         "push_after_merge": { "type": "boolean" },
         "remind_on_stop": { "type": "boolean" },
         "merged_idle_hours": { "type": "integer", "minimum": 0 },
-        "stale_after_days": { "type": "integer", "minimum": 1 }
+        "stale_after_days": { "type": "integer", "minimum": 1 },
+        "auto_finish_merged": { "type": "boolean" },
+        "doctor_grade": { "type": "string", "enum": ["fail", "warn"] }
+      }
+    },
+    "daemon": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Harness v3 resident daemon (harnessd) serving the PreToolUse/PostToolUse http hooks. Missing section = defaults.",
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "port": { "type": "integer", "minimum": 1024, "maximum": 65535 },
+        "idle_exit_minutes": { "type": "integer", "minimum": 0 },
+        "pre_tool_use_timeout_s": { "type": "integer", "minimum": 1 },
+        "on_failure": { "type": "string", "enum": ["continue", "block"] },
+        "ledger_queue_max": { "type": "integer", "minimum": 100 }
       }
     },
     "agentops": {
@@ -220,6 +251,11 @@
         },
         "cost_anomaly": {
           "type": "object"
+        },
+        "hook_errors_acknowledged_through": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}",
+          "description": "ISO timestamp: doctor reports only hook-errors.log entries newer than this as live; older ones are acknowledged (handled, kept in the log -- C14). A mark in the future is ignored with a warning."
         },
         "hallucination_flags": {
           "type": "array",

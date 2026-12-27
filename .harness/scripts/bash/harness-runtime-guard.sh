@@ -150,6 +150,41 @@ while IFS= read -r pattern; do
     fi
 done <<< "$DENY_PATTERNS"
 
+# --- B-133: bundle-owned baseline (parity with the .ps1 and harnessd) -----------
+# Hardened spellings of the destructive commands, applied IN ADDITION to the
+# project's own patterns above. Matched with Python `re` (the engine harnessd and
+# the golden runner use), not grep -E: the patterns need lookaround. A missing or
+# unreadable file, or no python, changes nothing (fail-open, C10).
+BASELINE="$HARNESS_ROOT/.harness/control/command-deny-baseline.json"
+if [ -f "$BASELINE" ] && [ -n "$COMMAND_STRING" ]; then
+    BASELINE_HIT=$(CMD="$COMMAND_STRING" BASELINE="$BASELINE" python3 -c "
+import json, os, re, sys
+def native(p):
+    m = re.match(r'^/([a-zA-Z])/(.*)\$', p)
+    return '%s:/%s' % (m.group(1), m.group(2)) if (m and os.name == 'nt') else p
+try:
+    data = json.load(open(native(os.environ['BASELINE']), encoding='utf-8-sig')) or {}
+    cmd = os.environ.get('CMD', '')
+    for e in data.get('patterns') or []:
+        try:
+            if re.search(e['pattern'], cmd):
+                sys.stdout.write('baseline:%s' % e['id'])
+                break
+        except Exception:
+            continue
+except Exception:
+    pass
+" 2>/dev/null || true)
+    BASELINE_HIT="${BASELINE_HIT%$'\r'}"
+    if [ -n "$BASELINE_HIT" ]; then
+        REASON="Command matched deny pattern: $BASELINE_HIT"
+        deny_to_stderr "$REASON" "$TOOL_NAME" "$COMMAND_STRING"
+        persist_deny "$TOOL_NAME" "$BASELINE_HIT" "$COMMAND_STRING" || true
+        echo "{\"permissionDecision\":\"deny\",\"reason\":\"$REASON\",\"tool\":\"$TOOL_NAME\"}"
+        exit 2
+    fi
+fi
+
 # --- C16 worktree budget (parity with the .ps1) --------------------------------
 # Deny a call that would create a local worktree once worktrees.max_extra are in
 # use. harness_worktree.py decides for both shells (C7); fail-open on error (C10).
@@ -321,6 +356,20 @@ if not headers:
         headers = {"X-Ingest-Key": key}
         src = "legacy-key"
 if not headers:
+    raise SystemExit
+# portal-url-khong-ep-https: portal-sync.json is committed; nothing goes to a URL that is not
+# https or not the origin this machine enrolled against (parity with the .ps1 and harnessd).
+if fm is not None:
+    _ok, _why = fm.check_portal_url(_native(os.environ["HARNESS_ROOT"]), cfg["portal_url"])
+else:
+    _ok, _why = bool(re.match(r"(?i)^(https://[^/@\s]+|http://(localhost|127\.0\.0\.1|\[::1\]|[^/:@\s]+\.localhost)(:\d+)?(/|$))", str(cfg["portal_url"]))), "portal_url is not https:// (plain http only to a loopback host)"
+if not _ok:
+    try:
+        _w = fm.blocked_warning("harness-runtime-guard", _why) if fm is not None else ""
+        if _w:
+            sys.stderr.write(_w + "\n")
+    except Exception:
+        pass
     raise SystemExit
 # Legacy path: at most one line a day per machine (stamp file), never per tool call (C14).
 warn = ""

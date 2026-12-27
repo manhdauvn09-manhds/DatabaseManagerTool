@@ -18,6 +18,10 @@ param(
 
 # Resolve the project root the same worktree-aware way the hooks do, so doctor
 # reports on the .harness the hooks actually write to, not an empty worktree copy.
+# Get-HarnessPython: a python that is not the Microsoft Store stub (B-127).
+$HarnessPyLib = Join-Path $PSScriptRoot "lib-python.ps1"
+if (Test-Path -LiteralPath $HarnessPyLib) { . $HarnessPyLib }
+if (-not (Get-Command Get-HarnessPython -ErrorAction SilentlyContinue)) { function Get-HarnessPython { param([string[]]$Names = @('python', 'python3')) foreach ($n in $Names) { $c = Get-Command $n -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1; if ($c) { return $c } }; return $null } }
 if (-not $Root) { $Root = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) }
 if (-not (Test-Path "$Root\.harness")) {
     try {
@@ -31,8 +35,7 @@ if (-not (Test-Path "$Root\.harness")) {
 }
 
 # PS 5.1-compatible: no null-coalescing operator here.
-$py = Get-Command python -ErrorAction SilentlyContinue
-if (-not $py) { $py = Get-Command python3 -ErrorAction SilentlyContinue }
+$py = Get-HarnessPython
 if (-not $py) { Write-Error "python required for harness doctor"; exit 3 }
 
 $Lib = Join-Path $PSScriptRoot "..\lib\harness_doctor.py"

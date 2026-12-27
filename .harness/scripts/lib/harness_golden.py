@@ -22,6 +22,19 @@ import re
 import sys
 
 
+def _load_baseline_patterns(root):
+    """B-133: the bundle-owned spellings every guard applies on top of the project's
+    own patterns (.harness/control/command-deny-baseline.json). Absent or unreadable
+    -> none, as in the guards."""
+    p = os.path.join(root, ".harness", "control", "command-deny-baseline.json")
+    try:
+        with open(p, encoding="utf-8-sig") as f:
+            data = json.load(f) or {}
+        return [e["pattern"] for e in data.get("patterns") or [] if isinstance(e, dict) and e.get("pattern")]
+    except (IOError, OSError, ValueError, TypeError):
+        return []
+
+
 def _load_deny_patterns(root, path=None):
     """Naive YAML scrape of `pattern:` values under command_deny_patterns —
     dependency-free, matches how the guard reads its policy. `path` overrides
@@ -84,7 +97,7 @@ def run(root):
     case_files = _case_files(root)
     if not case_files:
         return None
-    pats = [p for p in _load_deny_patterns(root)]
+    pats = [p for p in _load_deny_patterns(root)] + _load_baseline_patterns(root)
     compiled = []
     for p in pats:
         try:

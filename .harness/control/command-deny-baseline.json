@@ -1,0 +1,78 @@
+{
+  "$schema": "../schemas/command-deny-baseline.schema.json",
+  "schema_version": "1.0.0",
+  "description": "B-133 (12-12-2026): hardened spellings of the destructive commands every project must deny. Read by every guard (harnessd, the PowerShell and bash guards, the golden runner) IN ADDITION to the project's own risk-policy.yaml command_deny_patterns.",
+  "governs": "assistant_workflow",
+  "enforced_at": "pretooluse",
+  "enforcement_note": "HONEST STATUS (C10): pattern matching on the command text, local hook only. A command built from a variable, hidden in a script file, or spelled through an alias these patterns do not list still passes. Server-side branch protection is what actually stops a force-push.",
+  "why_not_in_risk_policy": "risk-policy.yaml is project-owned (bundle preserve list): a pattern fixed there never reaches a project that already has the file. This file is bundle-owned, so every update replaces it. The union can only deny more than the project asked, never less.",
+  "engine_note": "Patterns run in Python `re` (harnessd, bash guard, golden runner) and .NET regex (PowerShell guard). Keep to syntax both accept. Each pattern sets its own case rule with (?i) where it wants one.",
+  "patterns": [
+    {
+      "id": "delete-recursive-force-cluster",
+      "pattern": "(?i)(?<![\\w-])(?:rm|ri|rd|rmdir|del|erase|remove-item)[ \\t]+(?:[^\\s;|&]+[ \\t]+){0,8}?-[dfiv]*(?:r[dfiv]*f|f[dfiv]*r)[dfirv]*(?![\\w-])",
+      "risk": "critical",
+      "reason": "Recursive force delete with both flags in one cluster, in any order (-rf, -fr, -Rfv), anywhere after the command"
+    },
+    {
+      "id": "delete-recursive-then-force",
+      "pattern": "(?i)(?<![\\w-])(?:rm|ri|rd|rmdir|del|erase|remove-item)[ \\t]+(?:[^\\s;|&]+[ \\t]+){0,8}?(?:-[div]*r[div]*|-re(?:c(?:u(?:r(?:s(?:e)?)?)?)?)?|--recursive)(?![\\w-])[^\\s;|&]*[ \\t]+(?:[^\\s;|&]+[ \\t]+){0,8}?(?:-[div]*f[div]*|-fo(?:r(?:c(?:e)?)?)?|--force)(?![\\w-])",
+      "risk": "critical",
+      "reason": "Recursive force delete with the flags written separately (-r -f, --recursive --force, -Recurse -Force and PowerShell abbreviations)"
+    },
+    {
+      "id": "delete-force-then-recursive",
+      "pattern": "(?i)(?<![\\w-])(?:rm|ri|rd|rmdir|del|erase|remove-item)[ \\t]+(?:[^\\s;|&]+[ \\t]+){0,8}?(?:-[div]*f[div]*|-fo(?:r(?:c(?:e)?)?)?|--force)(?![\\w-])[^\\s;|&]*[ \\t]+(?:[^\\s;|&]+[ \\t]+){0,8}?(?:-[div]*r[div]*|-re(?:c(?:u(?:r(?:s(?:e)?)?)?)?)?|--recursive)(?![\\w-])",
+      "risk": "critical",
+      "reason": "Recursive force delete with the force flag first (-f -r, -Force -Recurse)"
+    },
+    {
+      "id": "git-push-force-flag",
+      "pattern": "(?<![\\w-])git[ \\t]+(?:-[cC][ \\t]+[^\\s;|&]+[ \\t]+)*push(?:[ \\t]+[^\\s;|&]+){0,8}?[ \\t]+(?:--force|-[dnquv]*f[dnquv]*(?![\\w-]))",
+      "risk": "high",
+      "reason": "Force push in any position (git push origin main --force, -f, -uf, --force-with-lease)"
+    },
+    {
+      "id": "git-push-plus-refspec",
+      "pattern": "(?<![\\w-])git[ \\t]+(?:-[cC][ \\t]+[^\\s;|&]+[ \\t]+)*push(?:[ \\t]+[^\\s;|&]+){0,8}?[ \\t]+\\+[^\\s;|&]",
+      "risk": "high",
+      "reason": "Force push through a +refspec (git push origin +main)"
+    },
+    {
+      "id": "elevate-start-process-runas",
+      "pattern": "(?i)(?<![\\w-])(?:start-process|saps|start)[ \\t]+(?:[^\\s;|&]+[ \\t]+){0,12}?-verb[ \\t:]+[\"']?runas(?![\\w-])",
+      "risk": "critical",
+      "reason": "Elevated execution with arguments before -Verb (Start-Process powershell -Verb RunAs, -Verb:RunAs, saps)"
+    },
+    {
+      "id": "elevate-runas-exe",
+      "pattern": "(?i)(?<![\\w.-])runas(?:\\.exe)?[ \\t]+/[a-z]",
+      "risk": "critical",
+      "reason": "Running a program as another account (runas /user:...)"
+    },
+    {
+      "id": "git-reset-hard-any-position",
+      "pattern": "(?<![\\w-])git[ \\t]+(?:-[cC][ \\t]+[^\\s;|&]+[ \\t]+)*reset(?:[ \\t]+[^\\s;|&]+){0,4}?[ \\t]+--hard(?![\\w-])",
+      "risk": "high",
+      "reason": "Destructive git reset behind git -C / -c or after another option (git -C sub reset --hard)"
+    },
+    {
+      "id": "git-push-delete-remote-ref",
+      "pattern": "(?<![\\w-])git[ \\t]+(?:-[cC][ \\t]+[^\\s;|&]+[ \\t]+)*push(?:[ \\t]+[^\\s;|&]+){0,8}?[ \\t]+(?:--delete(?![\\w-])|-[nquv]*d[nquv]*(?![\\w-])|:[^\\s;|&])",
+      "risk": "high",
+      "reason": "Deleting a branch or tag on the remote (git push origin :main, --delete, -d)"
+    },
+    {
+      "id": "shell-runs-a-download",
+      "pattern": "(?<![\\w-])(?:(?:ba|z|d|k)?sh|source|\\.)[ \\t]+(?:-[a-z]+[ \\t]+)*(?:<\\(|-c[ \\t]+[\"']?\\$\\()[ \\t]*(?:curl|wget)(?![\\w-])",
+      "risk": "critical",
+      "reason": "Download-then-run without a pipe (bash <(curl ...), source <(curl ...), sh -c \"$(curl ...)\")"
+    },
+    {
+      "id": "icacls-grant-everyone",
+      "pattern": "(?i)(?<![\\w-])icacls(?:\\.exe)?[ \\t]+[^;|&]*?/grant(?::r)?[ \\t]+[\"']?(?:everyone|\\*S-1-1-0)(?![\\w-])",
+      "risk": "high",
+      "reason": "Opening a folder to every account (icacls ... /grant Everyone:...)"
+    }
+  ]
+}

@@ -14,6 +14,10 @@
   C10: Local hook is defense-in-depth; high-risk actions need server-side PDP.
 #>
 
+# Get-HarnessPython: a python that is not the Microsoft Store stub (B-127).
+$HarnessPyLib = Join-Path $PSScriptRoot "lib-python.ps1"
+if (Test-Path -LiteralPath $HarnessPyLib) { . $HarnessPyLib }
+if (-not (Get-Command Get-HarnessPython -ErrorAction SilentlyContinue)) { function Get-HarnessPython { param([string[]]$Names = @('python', 'python3')) foreach ($n in $Names) { $c = Get-Command $n -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1; if ($c) { return $c } }; return $null } }
 $InputJson = $input | Out-String
 $InputJson = $InputJson.Trim()
 if (-not $InputJson) {
@@ -58,6 +62,19 @@ try {
 } catch {
     Write-Warning "[harness-runtime-guard] Cannot read risk-policy.yaml: $_"
     exit 0
+}
+
+# B-133: bundle-owned spellings of the destructive commands, applied IN ADDITION to the
+# project's own patterns (risk-policy.yaml is project-owned, so a fix there never reaches
+# an installed project). Missing or unreadable file -> none; the patterns above still enforce.
+$BaselinePath = "$HarnessRoot\.harness\control\command-deny-baseline.json"
+if (Test-Path -LiteralPath $BaselinePath) {
+    try {
+        $Baseline = Get-Content -LiteralPath $BaselinePath -Raw -Encoding utf8 | ConvertFrom-Json
+        foreach ($entry in @($Baseline.patterns)) {
+            if ($entry -and $entry.pattern) { $DenyPatterns += [string]$entry.pattern }
+        }
+    } catch { }
 }
 
 # Build command string from tool input for pattern matching.
@@ -162,8 +179,7 @@ try {
                ($CommandString -match '(?i)worktree\s+add')
     if ($WtMaybe) {
         $WtLib = Join-Path $PSScriptRoot "..\lib\harness_worktree.py"
-        $wpy = Get-Command python -ErrorAction SilentlyContinue
-        if (-not $wpy) { $wpy = Get-Command python3 -ErrorAction SilentlyContinue }
+        $wpy = Get-HarnessPython
         if ($wpy -and (Test-Path $WtLib)) {
             $OutputEncoding = New-Object System.Text.UTF8Encoding($false)
             $WtRaw = $InputJson | & $wpy.Source $WtLib guard "$HarnessRoot" 2>$null
@@ -329,24 +345,42 @@ try {
                 # goes into the request headers and nowhere else (C5).
                 $AuthHeaders = $null
                 $AuthSource = ""
+                # portal-url-khong-ep-https: portal-sync.json is committed; nothing (no credential,
+                # no legacy key) goes to a URL that is not https, or -- the shared lib, when a
+                # credential is held -- not the origin this machine enrolled against.
+                $PortalBlocked = ""
+                $PU = "$($SyncCfg.portal_url)"
+                if ($PU -notmatch '^(?i)https://[^/@\s]+' -and $PU -notmatch '^(?i)http://(localhost|127\.0\.0\.1|\[::1\]|[^/:@\s]+\.localhost)(:\d+)?(/|$)') {
+                    $PortalBlocked = "portal_url is not https:// (plain http only to a loopback host)"
+                }
                 $AuthLib = Join-Path $PSScriptRoot "..\lib\harness_checkout_facts.py"
                 if (($env:HARNESS_CHECKOUT_CREDENTIAL -or (Test-Path "$SyncRoot\.harness\local\checkout.json") `
                         -or (Test-Path "$HarnessRoot\.harness\local\checkout.json") `
                         -or (Test-Path "$HarnessRoot\.git" -PathType Leaf)) -and (Test-Path $AuthLib)) {
-                    $pyc = Get-Command python -ErrorAction SilentlyContinue
-                    if (-not $pyc) { $pyc = Get-Command python3 -ErrorAction SilentlyContinue }
+                    $pyc = Get-HarnessPython
                     if ($pyc) {
-                        $aj = (& $pyc.Source $AuthLib --auth $HarnessRoot 2>$null) -join ""
+                        $aj = (& $pyc.Source $AuthLib --auth $HarnessRoot $PU 2>$null) -join ""
                         if ($aj) {
                             $Au = $aj | ConvertFrom-Json
-                            if ($Au.checkout_id -and $Au.checkout_credential) {
+                            if ($Au.blocked) { $PortalBlocked = "$($Au.blocked)" }
+                            elseif ($Au.checkout_id -and $Au.checkout_credential) {
                                 $AuthHeaders = @{ "X-Checkout-Id" = "$($Au.checkout_id)"; "X-Checkout-Credential" = "$($Au.checkout_credential)" }
                                 $AuthSource = "checkout"
                             }
                         }
                     }
                 }
-                if (-not $AuthHeaders) {
+                if ($PortalBlocked) {
+                    $AuthHeaders = $null
+                    try {
+                        $pyb = Get-HarnessPython
+                        if ($pyb -and (Test-Path $AuthLib)) {
+                            $bw = (& $pyb.Source $AuthLib --blocked-warning harness-runtime-guard $PortalBlocked 2>$null) -join ""
+                            if ($bw) { [Console]::Error.WriteLine($bw) }
+                        }
+                    } catch { }
+                }
+                if (-not $AuthHeaders -and -not $PortalBlocked) {
                     $Key = $env:HARNESS_PORTAL_INGEST_KEY
                     if (-not $Key) {
                         $KeyFile = "$SyncRoot\.harness\portal-sync.key"
@@ -492,16 +526,21 @@ try {
 
                 if ($Target -ne "") {
                     # Relative to the project, so globs match what they were written against.
+                    # B-134: compare with one separator and a boundary -- `E:/proj/.harness/...`
+                    # kept its absolute form under the old raw prefix test, so the anchored
+                    # self-protect globs never matched it. `..` is collapsed by the matcher.
                     $Rel = $Target
-                    if ($Target.StartsWith($HarnessRoot, [StringComparison]::OrdinalIgnoreCase)) {
-                        $Rel = $Target.Substring($HarnessRoot.Length).TrimStart('\', '/')
+                    $TargetN = $Target.Replace('/', '\')
+                    $RootN = $HarnessRoot.Replace('/', '\').TrimEnd('\')
+                    if ($TargetN.StartsWith($RootN + '\', [StringComparison]::OrdinalIgnoreCase)) {
+                        $Rel = $TargetN.Substring($RootN.Length).TrimStart('\')
                     }
 
                     $Matcher = Join-Path $PSScriptRoot "..\lib\harness_sensitivity.py"
                     if (Test-Path $Matcher) {
-                        $py = "python"
-                        if (-not (Get-Command $py -ErrorAction SilentlyContinue)) { $py = "python3" }
-                        if (Get-Command $py -ErrorAction SilentlyContinue) {
+                        $pyCmd = Get-HarnessPython
+                        $py = $null; if ($pyCmd) { $py = $pyCmd.Source }
+                        if ($py) {
                             $Raw = & $py $Matcher $HarnessRoot --path $Rel --json 2>$null
                             if ($LASTEXITCODE -eq 0 -and $Raw) {
                                 $Verdict = ($Raw -join "") | ConvertFrom-Json

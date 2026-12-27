@@ -37,9 +37,13 @@ if ($HarnessRoot -eq "") {
 $lib = Join-Path $PSScriptRoot "..\lib\harness_comprehension.py"
 if (-not (Test-Path $lib)) { throw "Khong thay harness_comprehension.py tai: $lib" }
 
-$py = "python"
-if (-not (Get-Command $py -ErrorAction SilentlyContinue)) { $py = "python3" }
-if (-not (Get-Command $py -ErrorAction SilentlyContinue)) {
+# Get-HarnessPython: a python that is not the Microsoft Store stub (B-127).
+$HarnessPyLib = Join-Path $PSScriptRoot "lib-python.ps1"
+if (Test-Path -LiteralPath $HarnessPyLib) { . $HarnessPyLib }
+if (-not (Get-Command Get-HarnessPython -ErrorAction SilentlyContinue)) { function Get-HarnessPython { param([string[]]$Names = @('python', 'python3')) foreach ($n in $Names) { $c = Get-Command $n -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1; if ($c) { return $c } }; return $null } }
+$pyCmd = Get-HarnessPython
+$py = $null; if ($pyCmd) { $py = $pyCmd.Source }
+if (-not $py) {
     throw "Khong tim thay python tren PATH. Can Python 3 (chi dung thu vien chuan)."
 }
 

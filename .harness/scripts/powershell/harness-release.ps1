@@ -29,6 +29,10 @@ param(
 # line of a .jsonl becomes unparseable to any reader doing json.loads per line
 # (od -c shows 357 273 277 before the opening brace). Reported from a consuming
 # project whose test-reports.jsonl could not be read back.
+# Get-HarnessPython: a python that is not the Microsoft Store stub (B-127).
+$HarnessPyLib = Join-Path $PSScriptRoot "lib-python.ps1"
+if (Test-Path -LiteralPath $HarnessPyLib) { . $HarnessPyLib }
+if (-not (Get-Command Get-HarnessPython -ErrorAction SilentlyContinue)) { function Get-HarnessPython { param([string[]]$Names = @('python', 'python3')) foreach ($n in $Names) { $c = Get-Command $n -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1; if ($c) { return $c } }; return $null } }
 function Add-JsonLine([string]$Path, [string]$Line) {
     $enc = New-Object System.Text.UTF8Encoding($false)
     $dir = Split-Path -Parent $Path
@@ -49,7 +53,7 @@ $Utf8NoBom = New-Object System.Text.UTF8Encoding($false)
 if (-not (Test-Path $Tel)) { New-Item -ItemType Directory -Path $Tel -Force | Out-Null }
 
 # --- read required suites + their commands from policy (python for robust YAML) ---
-$py = (Get-Command python3 -ErrorAction SilentlyContinue); if (-not $py) { $py = Get-Command python -ErrorAction SilentlyContinue }
+$py = Get-HarnessPython @('python3', 'python')
 $suitesJson = "{}"
 if ($py -and (Test-Path $Policy)) {
     $suitesJson = @"
@@ -65,6 +69,13 @@ $names = @($suites.PSObject.Properties.Name)
 if ($names.Count -eq 0) { Write-Warning "[release] No regression_suites_required in casan-policies -- nothing to run."; }
 
 $now = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
+# Suite commands go to cmd.exe as plain strings starting with `python`; with the Microsoft Store
+# stub first on PATH (B-127) cmd ran the stub and the gate saw no result. Same fix as harness-eval.
+$pyForSuites = Get-HarnessPython @('python', 'python3')
+if ($pyForSuites -and $pyForSuites.Source) {
+    $pyDir = Split-Path -Parent $pyForSuites.Source
+    if ($pyDir -and (($env:PATH -split ';')[0] -ne $pyDir)) { $env:PATH = $pyDir + ';' + $env:PATH }
+}
 $allGreen = $true
 foreach ($s in $names) {
     $cmd = $suites.$s
@@ -114,22 +125,32 @@ if ((Test-Path $cfgFile)) {
     # when this machine holds one -- read by the shared reader, headers only (C5) -- else the
     # legacy shared key (X-Ingest-Key), with a once-a-day notice. Never both.
     $AuthHeaders = $null; $AuthSource = ""
+    # portal-url-khong-ep-https: portal-sync.json is committed; nothing (no credential, no legacy
+    # key) goes to a URL that is not https or not this machine's enrolled origin. Parity with .sh.
+    $PortalBlocked = ""
+    $PU = "$($cfg.portal_url)"
+    if ($PU -and $PU -notmatch '^(?i)https://[^/@\s]+' -and $PU -notmatch '^(?i)http://(localhost|127\.0\.0\.1|\[::1\]|[^/:@\s]+\.localhost)(:\d+)?(/|$)') {
+        $PortalBlocked = "portal_url is not https:// (plain http only to a loopback host)"
+    }
     $AuthLib = Join-Path $PSScriptRoot "..\lib\harness_checkout_facts.py"
-    $pyc = Get-Command python -ErrorAction SilentlyContinue
-    if (-not $pyc) { $pyc = Get-Command python3 -ErrorAction SilentlyContinue }
-    if ($pyc -and (Test-Path $AuthLib)) {
+    $pyc = Get-HarnessPython
+    if ($pyc -and (Test-Path $AuthLib) -and -not $PortalBlocked) {
         try {
-            $aj = (& $pyc.Source $AuthLib --auth $HarnessRoot 2>$null) -join ""
+            $aj = (& $pyc.Source $AuthLib --auth $HarnessRoot $PU 2>$null) -join ""
             if ($aj) {
                 $Au = $aj | ConvertFrom-Json
-                if ($Au.checkout_id -and $Au.checkout_credential) {
+                if ($Au.blocked) { $PortalBlocked = "$($Au.blocked)" }
+                elseif ($Au.checkout_id -and $Au.checkout_credential) {
                     $AuthHeaders = @{ "X-Checkout-Id" = "$($Au.checkout_id)"; "X-Checkout-Credential" = "$($Au.checkout_credential)" }
                     $AuthSource = "checkout"
                 }
             }
         } catch { }
     }
-    if (-not $AuthHeaders) {
+    if ($PortalBlocked) {
+        Write-Warning "[harness-release] NOT sending the Portal credential: $PortalBlocked -- the release gate is not consulted."
+    }
+    if (-not $AuthHeaders -and -not $PortalBlocked) {
         $key = $env:HARNESS_PORTAL_INGEST_KEY
         if (-not $key -and (Test-Path "$HarnessRoot\.harness\portal-sync.key")) { $key = (Get-Content "$HarnessRoot\.harness\portal-sync.key" -Raw).Trim() }
         if ($key) {

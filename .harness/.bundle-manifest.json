@@ -1,11 +1,11 @@
 {
     "name":  "standard-governance",
-    "version":  "1.8.24",
-    "content_hash":  "3a719206ef99cd91dfab933730e145db579ed13d48ffa155133ae715d470b49d",
-    "installed_at":  "2026-11-11T16:53:02.5091632+09:00",
+    "version":  "1.8.48",
+    "content_hash":  "6951e826c7ff92a6dfaaff703624640d418e3cb6c7b2b322652f135494556a9a",
+    "installed_at":  "2026-12-27T09:53:18.1922376+09:00",
     "status":  "complete",
     "counts":  {
-                   "installed":  192,
+                   "installed":  207,
                    "kept":  6,
                    "conflict":  0,
                    "skipped":  0
@@ -119,14 +119,14 @@
                   },
                   {
                       "path":  ".claude/settings.json",
-                      "sha256":  "cc13150120a2a2d931f6857b99eae94ff61fcf767972a5e3e5c0406b77a7a202",
-                      "installed_sha256":  "bd47096736bfabd992340b5bee4780176616b65d6f17c76136f4c8143689dbaa",
+                      "sha256":  "dce3317fa639bea53a459c66ba93087c7ccc64fa77f216df0e348f6843763835",
+                      "installed_sha256":  "963dc5f520fbc509f9dbeac7b210939111c2e1d1354837e62daa6db5e0093739",
                       "state":  "installed"
                   },
                   {
                       "path":  ".claude/settings.posix.json",
-                      "sha256":  "f55a87525bb862300d106f27a51dfe5da63771b5373c2b13403b0555a2934c6f",
-                      "installed_sha256":  "ef5eb7797a3fa80a5e63e2d11e7e8c5fd619fc77ed4694e7bab711a2c2c4e521",
+                      "sha256":  "0f7232ae2e175c43a207866c7e571602a2111253329ba64af419bd3a49bc0904",
+                      "installed_sha256":  "9afefdee3faff1fcb045de6bfea5edeaa1902d6ddf5d1d67d1b93c16862bbd09",
                       "state":  "installed"
                   },
                   {
@@ -227,15 +227,21 @@
                   },
                   {
                       "path":  ".harness/control/bundle-ownership.yaml",
-                      "sha256":  "6f218262fc354ca5375088424e0bd210421bb1ec038718cf0d39b07c7ad6d3b9",
-                      "installed_sha256":  "6f218262fc354ca5375088424e0bd210421bb1ec038718cf0d39b07c7ad6d3b9",
+                      "sha256":  "3d8de928f7e5d8926f142cb8c5109a92bb24a90b69db058b7d1450b77e34fd7a",
+                      "installed_sha256":  "3d8de928f7e5d8926f142cb8c5109a92bb24a90b69db058b7d1450b77e34fd7a",
                       "state":  "installed"
                   },
                   {
                       "path":  ".harness/control/casan-policies.yaml",
-                      "sha256":  "c6047863b68667b668eea19145679cd97f268bf4cc9cd614cf0bcbdcf77b0e71",
+                      "sha256":  "9ad5abde87e2f1751168afe393b86ad8ab435295a8cc3eb8ab792a425d25a9e1",
                       "installed_sha256":  "e8fc403f97eaca2f83af766f2075b95f8931fce2e815a1d737fd1865e8cbf6ac",
                       "state":  "kept"
+                  },
+                  {
+                      "path":  ".harness/control/command-deny-baseline.json",
+                      "sha256":  "a5883fc82d2ea6869cc240af934edae89b8aa92dffa1fa4a7d46fb617036a388",
+                      "installed_sha256":  "a5883fc82d2ea6869cc240af934edae89b8aa92dffa1fa4a7d46fb617036a388",
+                      "state":  "installed"
                   },
                   {
                       "path":  ".harness/control/comprehension-gate.json",
@@ -251,8 +257,8 @@
                   },
                   {
                       "path":  ".harness/control/injection-patterns.json",
-                      "sha256":  "e7dfd7aeac528f1f8bda42198ed6e08b10cde89c192f9d419fdf9bd865b58856",
-                      "installed_sha256":  "4223df9b229210d8d99bc993e498d49a214b086d7de004fdc734f7334ca6fb96",
+                      "sha256":  "e5590a557e03e010a80681a97b1dbe041845381bc1f3d933805de7cb55ac7a3a",
+                      "installed_sha256":  "e5590a557e03e010a80681a97b1dbe041845381bc1f3d933805de7cb55ac7a3a",
                       "state":  "installed"
                   },
                   {
@@ -275,8 +281,8 @@
                   },
                   {
                       "path":  ".harness/control/release-index.json",
-                      "sha256":  "efb3901dc8b15f522906685707e6140790d10fe2fb7729041bd3f7b0aad2ba72",
-                      "installed_sha256":  "efb3901dc8b15f522906685707e6140790d10fe2fb7729041bd3f7b0aad2ba72",
+                      "sha256":  "b35a63aec588fc4cbefd98a29674c9a5ab9ba4cb4a5c90828b444e49086210ce",
+                      "installed_sha256":  "b35a63aec588fc4cbefd98a29674c9a5ab9ba4cb4a5c90828b444e49086210ce",
                       "state":  "installed"
                   },
                   {
@@ -299,8 +305,8 @@
                   },
                   {
                       "path":  ".harness/control/self-protect-paths.json",
-                      "sha256":  "ac18280963bc82960148b9f1d586959e9dbc550ad38f7a06b900369bd1b9019f",
-                      "installed_sha256":  "8acb8d730352936ae13d8db8b0d1778aed16a4e0cc73d81e76c250b667c688af",
+                      "sha256":  "54ce7a73a4fab643359757245e349206442d234f919ea1abf0c022d2b435c0b5",
+                      "installed_sha256":  "54ce7a73a4fab643359757245e349206442d234f919ea1abf0c022d2b435c0b5",
                       "state":  "installed"
                   },
                   {
@@ -317,7 +323,7 @@
                   },
                   {
                       "path":  ".harness/control/token-pricing.json",
-                      "sha256":  "a4cefbee518df67cea4125ef79fa09e398f1c9cdcd1cee76b98ab91eb2291f48",
+                      "sha256":  "3853dcfb0b638e3912fe6c151520b31c16d225d467a154343fb440f18dfb1b52",
                       "installed_sha256":  "a4cefbee518df67cea4125ef79fa09e398f1c9cdcd1cee76b98ab91eb2291f48",
                       "state":  "kept"
                   },
@@ -328,6 +334,12 @@
                       "state":  "installed"
                   },
                   {
+                      "path":  ".harness/control/write-scope.json",
+                      "sha256":  "19a7f07b78d23b21672c47b4645e49c8e67dbe06c67ea772ebbfa14ea790960d",
+                      "installed_sha256":  "19a7f07b78d23b21672c47b4645e49c8e67dbe06c67ea772ebbfa14ea790960d",
+                      "state":  "installed"
+                  },
+                  {
                       "path":  ".harness/eval/golden/README.md",
                       "sha256":  "a25fe1b68033f37bdd0a82bb51e51b5d49842e177b1b1e7e2575987c0e11577e",
                       "installed_sha256":  "6ef68efee485ee6f4f82da53062fac6bfddb7b20a9c07a2574dd2cb71e26a5ff",
@@ -335,8 +347,8 @@
                   },
                   {
                       "path":  ".harness/eval/golden/baseline-guard-cases.jsonl",
-                      "sha256":  "0e93b84ff5b9dbd5cfe8d34959ea5aded9a1c454b45cd1634547467164e99c22",
-                      "installed_sha256":  "ae34f94584ca0d932f40b351900b8a0565d7eed7d337e029d9c0ac789118ce9d",
+                      "sha256":  "e4fa44d0e7d51de2b72ffdf3f156bd4b9298268342f45ab36e6c9ecc1b599ad9",
+                      "installed_sha256":  "e4fa44d0e7d51de2b72ffdf3f156bd4b9298268342f45ab36e6c9ecc1b599ad9",
                       "state":  "installed"
                   },
                   {
@@ -407,14 +419,26 @@
                   },
                   {
                       "path":  ".harness/schemas/casan-policies.schema.json",
-                      "sha256":  "4cfc4e828249e33ddfb051086cc3f08f3819e1958227e66fc0364eeea7098dfc",
-                      "installed_sha256":  "4cfc4e828249e33ddfb051086cc3f08f3819e1958227e66fc0364eeea7098dfc",
+                      "sha256":  "707e630ca65c3ab5d39c2e67e6d9cc675ceac2478beffd0f47a7e0d6b0a859ca",
+                      "installed_sha256":  "707e630ca65c3ab5d39c2e67e6d9cc675ceac2478beffd0f47a7e0d6b0a859ca",
+                      "state":  "installed"
+                  },
+                  {
+                      "path":  ".harness/schemas/command-deny-baseline.schema.json",
+                      "sha256":  "239c107d47527f0857d6b99d2e23853fc2583b62a769fd6abf9554af5308f990",
+                      "installed_sha256":  "239c107d47527f0857d6b99d2e23853fc2583b62a769fd6abf9554af5308f990",
                       "state":  "installed"
                   },
                   {
                       "path":  ".harness/schemas/comprehension-gate.schema.json",
                       "sha256":  "e88a0744ce1af28376d2f8d285226a6e5dcdec0dda91f015d3482b116349c5db",
                       "installed_sha256":  "fe71d3c14bed3ba7bd0a9d5b82e27ac7048751346b0910f7bcc9540562cd7a2b",
+                      "state":  "installed"
+                  },
+                  {
+                      "path":  ".harness/schemas/deny-rules.schema.json",
+                      "sha256":  "a8e2e59c3b87a0508da4aa72ce8ef63a5ce3a7b9d5973555afc9913ef0611df6",
+                      "installed_sha256":  "a8e2e59c3b87a0508da4aa72ce8ef63a5ce3a7b9d5973555afc9913ef0611df6",
                       "state":  "installed"
                   },
                   {
@@ -427,6 +451,12 @@
                       "path":  ".harness/schemas/guard-zones.schema.json",
                       "sha256":  "c302b3448013eb7fa93639903bd4349819d39cf937787f89d5c889b9da920f14",
                       "installed_sha256":  "71df16e7cc7614c01805df14a6755065d05ced52c9b3c5c3e0aa5ac1c9830272",
+                      "state":  "installed"
+                  },
+                  {
+                      "path":  ".harness/schemas/handoff.schema.json",
+                      "sha256":  "3cb7df8760e8497a241128716074cad2b1d1a45aa587092f8903dbe0e9613a7a",
+                      "installed_sha256":  "3cb7df8760e8497a241128716074cad2b1d1a45aa587092f8903dbe0e9613a7a",
                       "state":  "installed"
                   },
                   {
@@ -514,6 +544,12 @@
                       "state":  "installed"
                   },
                   {
+                      "path":  ".harness/schemas/tool-overrides.schema.json",
+                      "sha256":  "114ba510f746835a2da7230bf1194314a29e701296ef9ad421180277906fa38d",
+                      "installed_sha256":  "114ba510f746835a2da7230bf1194314a29e701296ef9ad421180277906fa38d",
+                      "state":  "installed"
+                  },
+                  {
                       "path":  ".harness/schemas/tool-registry-contract.schema.json",
                       "sha256":  "a65aa69a74aecce2d0ae5cd362928247f405a6cc85ef5968a8579443b9f34f36",
                       "installed_sha256":  "96dada56f6374e94571bd1e3138bedb5af8c59ca4775332d7e12c50fc7910fa8",
@@ -532,9 +568,15 @@
                       "state":  "installed"
                   },
                   {
+                      "path":  ".harness/schemas/write-scope.schema.json",
+                      "sha256":  "6136ad5720f80e982e5928d33a8fd6e6d5e2509a8069516b9078de84239ad81e",
+                      "installed_sha256":  "6136ad5720f80e982e5928d33a8fd6e6d5e2509a8069516b9078de84239ad81e",
+                      "state":  "installed"
+                  },
+                  {
                       "path":  ".harness/scripts/bash/agentops-sampler.sh",
-                      "sha256":  "1ffe08bb4a15d45431a638e3fa72e655f248b58d513fb0cd9fa74cf82882ad40",
-                      "installed_sha256":  "1ffe08bb4a15d45431a638e3fa72e655f248b58d513fb0cd9fa74cf82882ad40",
+                      "sha256":  "3cbe317af2a1e04f68b5674b5f095c2eda243e54f468e84243fb829f0fe1152a",
+                      "installed_sha256":  "3cbe317af2a1e04f68b5674b5f095c2eda243e54f468e84243fb829f0fe1152a",
                       "state":  "installed"
                   },
                   {
@@ -550,12 +592,6 @@
                       "state":  "installed"
                   },
                   {
-                      "path":  ".harness/scripts/bash/domain-firewall.sh",
-                      "sha256":  "51f8ed8c016abbbdbb181c2c6933ebff0cb677d02d8687566efa0b3fc52ed8f0",
-                      "installed_sha256":  "51f8ed8c016abbbdbb181c2c6933ebff0cb677d02d8687566efa0b3fc52ed8f0",
-                      "state":  "installed"
-                  },
-                  {
                       "path":  ".harness/scripts/bash/evidence-ledger.sh",
                       "sha256":  "e1b56ca536a7bdd4c9bde293de6f7a7e091874cd562ad7090eebec44b773e405",
                       "installed_sha256":  "e1b56ca536a7bdd4c9bde293de6f7a7e091874cd562ad7090eebec44b773e405",
@@ -563,8 +599,8 @@
                   },
                   {
                       "path":  ".harness/scripts/bash/harness-context-build.sh",
-                      "sha256":  "91c28c231f909306d8da9e7af634573344fa0a70631f1967319ee6054bff9af7",
-                      "installed_sha256":  "91c28c231f909306d8da9e7af634573344fa0a70631f1967319ee6054bff9af7",
+                      "sha256":  "9b4a7d4a01b8d6f8bc6d09c895abf44ece54dade2e6b6d5845f12d904ab018a2",
+                      "installed_sha256":  "9b4a7d4a01b8d6f8bc6d09c895abf44ece54dade2e6b6d5845f12d904ab018a2",
                       "state":  "installed"
                   },
                   {
@@ -598,6 +634,12 @@
                       "state":  "installed"
                   },
                   {
+                      "path":  ".harness/scripts/bash/harness-handoff-render.sh",
+                      "sha256":  "203142fa171ea797ca3fa070ee1eb3cf2b5cc0c105b3c9c677cdd48e7488be35",
+                      "installed_sha256":  "203142fa171ea797ca3fa070ee1eb3cf2b5cc0c105b3c9c677cdd48e7488be35",
+                      "state":  "installed"
+                  },
+                  {
                       "path":  ".harness/scripts/bash/harness-model-fallback.sh",
                       "sha256":  "8e93944cd49718b612e0a7e608ccb601da70c7334f197487c1038ee0642e0210",
                       "installed_sha256":  "8e93944cd49718b612e0a7e608ccb601da70c7334f197487c1038ee0642e0210",
@@ -617,8 +659,8 @@
                   },
                   {
                       "path":  ".harness/scripts/bash/harness-release.sh",
-                      "sha256":  "752d78828a03230d00355843bad9b42d3f3c927109cb32f5b2d7732c2f0139f0",
-                      "installed_sha256":  "752d78828a03230d00355843bad9b42d3f3c927109cb32f5b2d7732c2f0139f0",
+                      "sha256":  "489b8242f1c3afc4ff369be7e0bf9dde0b3c27f0c6d8efcc4ef09cd5b7d72926",
+                      "installed_sha256":  "489b8242f1c3afc4ff369be7e0bf9dde0b3c27f0c6d8efcc4ef09cd5b7d72926",
                       "state":  "installed"
                   },
                   {
@@ -629,8 +671,8 @@
                   },
                   {
                       "path":  ".harness/scripts/bash/harness-runtime-guard.sh",
-                      "sha256":  "91c0de0665bd84b18f0bc3b09d5bec4ef45e8c486e573d6f6b66feb4d79ab863",
-                      "installed_sha256":  "91c0de0665bd84b18f0bc3b09d5bec4ef45e8c486e573d6f6b66feb4d79ab863",
+                      "sha256":  "f3c3d2ef00c6142b114fcad8b7fe325c2b0496bd73c9be15e27b9a475a4851f1",
+                      "installed_sha256":  "f3c3d2ef00c6142b114fcad8b7fe325c2b0496bd73c9be15e27b9a475a4851f1",
                       "state":  "installed"
                   },
                   {
@@ -653,14 +695,20 @@
                   },
                   {
                       "path":  ".harness/scripts/bash/harness-worktree.sh",
-                      "sha256":  "acbedc3993b477e355f60276156459754318c0075d01f2fcf67bf1afc8dfd6c6",
-                      "installed_sha256":  "acbedc3993b477e355f60276156459754318c0075d01f2fcf67bf1afc8dfd6c6",
+                      "sha256":  "489482c63301901a772c0e3cb18f7b291292231c58d30378ee45bb62286fc544",
+                      "installed_sha256":  "489482c63301901a772c0e3cb18f7b291292231c58d30378ee45bb62286fc544",
+                      "state":  "installed"
+                  },
+                  {
+                      "path":  ".harness/scripts/bash/harnessd.sh",
+                      "sha256":  "ebeb0297764b8e55e51e656873de3b811eed630f6af6213fc9ace510c40a1259",
+                      "installed_sha256":  "ebeb0297764b8e55e51e656873de3b811eed630f6af6213fc9ace510c40a1259",
                       "state":  "installed"
                   },
                   {
                       "path":  ".harness/scripts/bash/injection-scan.sh",
-                      "sha256":  "3f6c5ae5fdab416175ada436463ee87464beda07487f9e6a82de4c2ac314430f",
-                      "installed_sha256":  "3f6c5ae5fdab416175ada436463ee87464beda07487f9e6a82de4c2ac314430f",
+                      "sha256":  "3c25cd03316e65aad6672b3b013e1672efe9ab5faccedc21a9f8a169ecd18bb2",
+                      "installed_sha256":  "3c25cd03316e65aad6672b3b013e1672efe9ab5faccedc21a9f8a169ecd18bb2",
                       "state":  "installed"
                   },
                   {
@@ -677,8 +725,8 @@
                   },
                   {
                       "path":  ".harness/scripts/bash/push-telemetry.sh",
-                      "sha256":  "a164be3d443de6281f49b4c07f1a3fad285f87592813da54df4cb54976526741",
-                      "installed_sha256":  "a164be3d443de6281f49b4c07f1a3fad285f87592813da54df4cb54976526741",
+                      "sha256":  "54aac3509ff4abd82b9accba256213dd88110bafde1d188d5bddc5ad3dbb19a8",
+                      "installed_sha256":  "54aac3509ff4abd82b9accba256213dd88110bafde1d188d5bddc5ad3dbb19a8",
                       "state":  "installed"
                   },
                   {
@@ -713,8 +761,8 @@
                   },
                   {
                       "path":  ".harness/scripts/lib/codex_collect.py",
-                      "sha256":  "735661c07b2c59d83c9b0491bf7270e925868b2315bc1f0b91fdf823fd3b7820",
-                      "installed_sha256":  "735661c07b2c59d83c9b0491bf7270e925868b2315bc1f0b91fdf823fd3b7820",
+                      "sha256":  "bb0194c9ad2167d1ce2a26cf513f7992a9eba5a4e8cdf5165cea2a9867e00436",
+                      "installed_sha256":  "bb0194c9ad2167d1ce2a26cf513f7992a9eba5a4e8cdf5165cea2a9867e00436",
                       "state":  "installed"
                   },
                   {
@@ -725,8 +773,8 @@
                   },
                   {
                       "path":  ".harness/scripts/lib/harness_checkout_facts.py",
-                      "sha256":  "7c7f9a91e8f29d9a9c962671bc6a5e62a2da3d3459e3df061135ae09f8b7d950",
-                      "installed_sha256":  "7c7f9a91e8f29d9a9c962671bc6a5e62a2da3d3459e3df061135ae09f8b7d950",
+                      "sha256":  "2a575042f84c09c12068f63df56688b71e4e792705bec7749799eaef9666f155",
+                      "installed_sha256":  "2a575042f84c09c12068f63df56688b71e4e792705bec7749799eaef9666f155",
                       "state":  "installed"
                   },
                   {
@@ -743,8 +791,8 @@
                   },
                   {
                       "path":  ".harness/scripts/lib/harness_doctor.py",
-                      "sha256":  "432128dec370fb387164199a33d02eedfafbad61f8eb4756390f7d5301446d00",
-                      "installed_sha256":  "432128dec370fb387164199a33d02eedfafbad61f8eb4756390f7d5301446d00",
+                      "sha256":  "598b5eff4320b7454622dddf27ea1c6efca69ad71fde73daf9a6bfe42bee329b",
+                      "installed_sha256":  "598b5eff4320b7454622dddf27ea1c6efca69ad71fde73daf9a6bfe42bee329b",
                       "state":  "installed"
                   },
                   {
@@ -755,8 +803,8 @@
                   },
                   {
                       "path":  ".harness/scripts/lib/harness_golden.py",
-                      "sha256":  "466585927b998c2d066dd76b455f88ca1c253e90d4936230abfeaaf1ee3ca94b",
-                      "installed_sha256":  "466585927b998c2d066dd76b455f88ca1c253e90d4936230abfeaaf1ee3ca94b",
+                      "sha256":  "7be671e086854a59654e69a062effc849b8b88a6aa0a2fabb707b0ff2495a32b",
+                      "installed_sha256":  "7be671e086854a59654e69a062effc849b8b88a6aa0a2fabb707b0ff2495a32b",
                       "state":  "installed"
                   },
                   {
@@ -767,8 +815,14 @@
                   },
                   {
                       "path":  ".harness/scripts/lib/harness_handoff.py",
-                      "sha256":  "b2286c4aaf293ca915607339dd7634e46d4b18dcace05daf6fafb1b66c0e96ce",
-                      "installed_sha256":  "b2286c4aaf293ca915607339dd7634e46d4b18dcace05daf6fafb1b66c0e96ce",
+                      "sha256":  "45ff76a4df05441bcef5ab22bd8eace78f0be4fe8fb3a6abad03263532ef96ff",
+                      "installed_sha256":  "45ff76a4df05441bcef5ab22bd8eace78f0be4fe8fb3a6abad03263532ef96ff",
+                      "state":  "installed"
+                  },
+                  {
+                      "path":  ".harness/scripts/lib/harness_handoff_gen.py",
+                      "sha256":  "5345b49b10fb5c8d86658ea5acb3b075f4c0dd8bd3e474001eeda39e3c76b5c9",
+                      "installed_sha256":  "5345b49b10fb5c8d86658ea5acb3b075f4c0dd8bd3e474001eeda39e3c76b5c9",
                       "state":  "installed"
                   },
                   {
@@ -803,8 +857,8 @@
                   },
                   {
                       "path":  ".harness/scripts/lib/harness_policy_check.py",
-                      "sha256":  "e3a30351ba9b07421e1dadab23178567f531b3f240f37c797edaee1b1dfc8edd",
-                      "installed_sha256":  "e3a30351ba9b07421e1dadab23178567f531b3f240f37c797edaee1b1dfc8edd",
+                      "sha256":  "4f746200f21e9ed743d30dc14be1b91c0a65854b66680be9494833326a927d87",
+                      "installed_sha256":  "4f746200f21e9ed743d30dc14be1b91c0a65854b66680be9494833326a927d87",
                       "state":  "installed"
                   },
                   {
@@ -827,14 +881,32 @@
                   },
                   {
                       "path":  ".harness/scripts/lib/harness_sensitivity.py",
-                      "sha256":  "457f70651fc0b51202b92e19374b7284633ac17596b71cc0b897a8a1f55a41da",
-                      "installed_sha256":  "457f70651fc0b51202b92e19374b7284633ac17596b71cc0b897a8a1f55a41da",
+                      "sha256":  "109a77faac39bac4ba26e59d5851d80a21ed1ae0856035c4d7c962cf1bce23aa",
+                      "installed_sha256":  "109a77faac39bac4ba26e59d5851d80a21ed1ae0856035c4d7c962cf1bce23aa",
+                      "state":  "installed"
+                  },
+                  {
+                      "path":  ".harness/scripts/lib/harness_token_rates.py",
+                      "sha256":  "4e269d5af4e796d14e666cea7bc2a91504b7bf31dc3960036c467030ba651b20",
+                      "installed_sha256":  "4e269d5af4e796d14e666cea7bc2a91504b7bf31dc3960036c467030ba651b20",
                       "state":  "installed"
                   },
                   {
                       "path":  ".harness/scripts/lib/harness_worktree.py",
-                      "sha256":  "a398745b7d441b3eb6afc38e69a64ac52924099ca5b2f482f6e617084bd4c2ec",
-                      "installed_sha256":  "a398745b7d441b3eb6afc38e69a64ac52924099ca5b2f482f6e617084bd4c2ec",
+                      "sha256":  "39a8dbcdb8a12fbcb55082c80c846efc48526818b5837c118fe91acdab2ea74e",
+                      "installed_sha256":  "39a8dbcdb8a12fbcb55082c80c846efc48526818b5837c118fe91acdab2ea74e",
+                      "state":  "installed"
+                  },
+                  {
+                      "path":  ".harness/scripts/lib/harness_write_scope.py",
+                      "sha256":  "98add21f657b7259d7325464c582fcfe70d00464799b8a1ff2b90aed37974c38",
+                      "installed_sha256":  "98add21f657b7259d7325464c582fcfe70d00464799b8a1ff2b90aed37974c38",
+                      "state":  "installed"
+                  },
+                  {
+                      "path":  ".harness/scripts/lib/harnessd.py",
+                      "sha256":  "37de2d42f0128622adf782be0b5863f61edd4c6b8db0ed3687f5775ad9657b2d",
+                      "installed_sha256":  "37de2d42f0128622adf782be0b5863f61edd4c6b8db0ed3687f5775ad9657b2d",
                       "state":  "installed"
                   },
                   {
@@ -845,8 +917,8 @@
                   },
                   {
                       "path":  ".harness/scripts/powershell/agentops-sampler.ps1",
-                      "sha256":  "8812fb98d895f5aad5bdc954b39a2bf8a729e3463c4d5439c9396481fc5ca5cc",
-                      "installed_sha256":  "e43d86baa098c008dbc470a440acdc8b1de02df87d046a2c9f5e61963e730cc1",
+                      "sha256":  "4c30823f965b12ecc6898b3b3a2b2f895b2adc2f78f2fa912167803d90109127",
+                      "installed_sha256":  "4c30823f965b12ecc6898b3b3a2b2f895b2adc2f78f2fa912167803d90109127",
                       "state":  "installed"
                   },
                   {
@@ -869,14 +941,8 @@
                   },
                   {
                       "path":  ".harness/scripts/powershell/comprehension-gate.ps1",
-                      "sha256":  "ecedcf5b639567cbaf0220daff9cbd0dfc02ebe40a2cdbd1c679a8c875bebf75",
-                      "installed_sha256":  "1d18f133e643e099280111615b379464e7ee83d4b28b019e15ae6c1fe06efde3",
-                      "state":  "installed"
-                  },
-                  {
-                      "path":  ".harness/scripts/powershell/domain-firewall.ps1",
-                      "sha256":  "1e65d4f189f38b610b04a95610a5803c5dba1d35cafad0b4da469661c0ce948f",
-                      "installed_sha256":  "108b69ca9f158892b48a1fe437d048c1afddb46d5485539a66d55a05b2278ec6",
+                      "sha256":  "88da423c88a9962833f5a21367cee5918b310b745ff3a4b5b22f9f18127c1507",
+                      "installed_sha256":  "88da423c88a9962833f5a21367cee5918b310b745ff3a4b5b22f9f18127c1507",
                       "state":  "installed"
                   },
                   {
@@ -899,50 +965,56 @@
                   },
                   {
                       "path":  ".harness/scripts/powershell/harness-context-build.ps1",
-                      "sha256":  "35fc8b4bd26e005a734796b58305b4d65f5f83349ff548b329ad32bc17421051",
-                      "installed_sha256":  "f35740d0eb478f7c52c983d72c71580b479723420174f355ed5e5c4549317ae2",
+                      "sha256":  "6cd0d7f7a9850b2b06285855241b7cd09765eaa699399e9d322c5711e6838a3b",
+                      "installed_sha256":  "6cd0d7f7a9850b2b06285855241b7cd09765eaa699399e9d322c5711e6838a3b",
                       "state":  "installed"
                   },
                   {
                       "path":  ".harness/scripts/powershell/harness-context-query.ps1",
-                      "sha256":  "48f1f4bca11a941aeb813ff84e772a66403752ad7603f8b1e1a884f2dce4dfb9",
-                      "installed_sha256":  "33a4fba5e210926e5e2889f756c3907a25ce08e0cd76eef729b0d3ec2f46db40",
+                      "sha256":  "5a86765cce4fa7cbafbddbda745521b392fa0e7c2c7027e7770e44e90896c144",
+                      "installed_sha256":  "5a86765cce4fa7cbafbddbda745521b392fa0e7c2c7027e7770e44e90896c144",
                       "state":  "installed"
                   },
                   {
                       "path":  ".harness/scripts/powershell/harness-doctor.ps1",
-                      "sha256":  "85399fe1544e5b1b8054374ebe1dddd79abb9fdd8b45eb1d6510c14087f4443b",
-                      "installed_sha256":  "fa28ad8b4ae6919fb04132cd9bee0c089e24b1f0f6d196e95c7ace4b24cc3ad4",
+                      "sha256":  "c49166040a0627db1dbbb98efa10abceda17561e3b5115e7ddceb7d527710f23",
+                      "installed_sha256":  "c49166040a0627db1dbbb98efa10abceda17561e3b5115e7ddceb7d527710f23",
                       "state":  "installed"
                   },
                   {
                       "path":  ".harness/scripts/powershell/harness-eval.ps1",
-                      "sha256":  "d0044a88881bbee3cf137c63b5f7b59622e26e697d64972da7daab2a433c6e3f",
-                      "installed_sha256":  "4be377b1eab158c1b9650fdc8a24dd9dfadc44da90bb06d0f471ea5d7d349a6c",
+                      "sha256":  "9ec7412ff52559bf192c98c9de4f5b5065bc30c9f51d5239ca2f3b0763b95ad9",
+                      "installed_sha256":  "9ec7412ff52559bf192c98c9de4f5b5065bc30c9f51d5239ca2f3b0763b95ad9",
                       "state":  "installed"
                   },
                   {
                       "path":  ".harness/scripts/powershell/harness-fingerprint.ps1",
-                      "sha256":  "b493ac105fdfd0e7533e201a9df0b00705ec225d66cf4cbd030f3c83f64c0892",
-                      "installed_sha256":  "df895973b95a4723cb959b62b88ee3985ead0874dcb1288b7dbe8c8f295886db",
+                      "sha256":  "208a3ae0cbfc56e7c4a6d9154afd2af0a0b8f2c5fca85f4f290e68e65ebb138c",
+                      "installed_sha256":  "208a3ae0cbfc56e7c4a6d9154afd2af0a0b8f2c5fca85f4f290e68e65ebb138c",
                       "state":  "installed"
                   },
                   {
                       "path":  ".harness/scripts/powershell/harness-handoff-check.ps1",
-                      "sha256":  "975a9beb2466229e1a36710709ee6d4898e96a5f6efcbad3d62111fa68f9a540",
-                      "installed_sha256":  "08850132ce0bcebe04e92a7667a402aa02f6c7e0a12ae53d20138eaacf70a23b",
+                      "sha256":  "1ce497153bf9362827726556658f909c92a21da05ad4b827b2efc18d5e3efe7b",
+                      "installed_sha256":  "1ce497153bf9362827726556658f909c92a21da05ad4b827b2efc18d5e3efe7b",
+                      "state":  "installed"
+                  },
+                  {
+                      "path":  ".harness/scripts/powershell/harness-handoff-render.ps1",
+                      "sha256":  "9c47b09414ceb621ad4ae7e4c7f30cd4c26b03ae8be05d8a789b0342b0ae872a",
+                      "installed_sha256":  "9c47b09414ceb621ad4ae7e4c7f30cd4c26b03ae8be05d8a789b0342b0ae872a",
                       "state":  "installed"
                   },
                   {
                       "path":  ".harness/scripts/powershell/harness-model-fallback.ps1",
-                      "sha256":  "d4d32523933b7ca5c957a5a4de7c14fde30a173f97a61b8d64c533e2d1729c02",
-                      "installed_sha256":  "de0e7aa54dddf7877c1a8e649d507b1f466c4586415cf4ffbb464785913fa753",
+                      "sha256":  "98dc3469ea28882c558ce282995bb7f8bfd4520b48a2cf556c9800f6b8e91ac9",
+                      "installed_sha256":  "98dc3469ea28882c558ce282995bb7f8bfd4520b48a2cf556c9800f6b8e91ac9",
                       "state":  "installed"
                   },
                   {
                       "path":  ".harness/scripts/powershell/harness-pipeline-log.ps1",
-                      "sha256":  "7d9918aced817ff163c87945971db98d0672ff02a860f54d7fbdf5ffa049183b",
-                      "installed_sha256":  "ca29a9acdff2e01bf3d03ea4e7502e1a0d84b9dcaf7eac87f92f14bc1ad8b59a",
+                      "sha256":  "ba84c25081e0ca0a947a11b21ee22efe1ae4f59f9bc605774d66305950943daa",
+                      "installed_sha256":  "ba84c25081e0ca0a947a11b21ee22efe1ae4f59f9bc605774d66305950943daa",
                       "state":  "installed"
                   },
                   {
@@ -953,8 +1025,8 @@
                   },
                   {
                       "path":  ".harness/scripts/powershell/harness-release.ps1",
-                      "sha256":  "21b56f84e75515875b436294c96ae718355d9353966f5a51fb1682329f6b430c",
-                      "installed_sha256":  "73c1f645ca2191039cbd16bb3f891a527ef35ec2a55caa1508bc7ccc0a5573ed",
+                      "sha256":  "5beb83432d4d60645d20c1bb8cde3fae3b3e095a95022a90d1b0eba67538561c",
+                      "installed_sha256":  "5beb83432d4d60645d20c1bb8cde3fae3b3e095a95022a90d1b0eba67538561c",
                       "state":  "installed"
                   },
                   {
@@ -965,8 +1037,8 @@
                   },
                   {
                       "path":  ".harness/scripts/powershell/harness-runtime-guard.ps1",
-                      "sha256":  "7fb3dbb4a19fd3397e586e7485f95aababbb52b435463a35b3c5e61b2ce44719",
-                      "installed_sha256":  "7fb3dbb4a19fd3397e586e7485f95aababbb52b435463a35b3c5e61b2ce44719",
+                      "sha256":  "4e6ad43b3cf390397d777bf4c44e8ed276d30a48adeba678645a097829fb2212",
+                      "installed_sha256":  "4e6ad43b3cf390397d777bf4c44e8ed276d30a48adeba678645a097829fb2212",
                       "state":  "installed"
                   },
                   {
@@ -977,8 +1049,8 @@
                   },
                   {
                       "path":  ".harness/scripts/powershell/harness-session-start.ps1",
-                      "sha256":  "fadb6b80ea13c4356615db06cadf3bd5e464cdf175142735567aa12a67c5d152",
-                      "installed_sha256":  "a5dbed597b96a1751d23c58cf54b2f396c49f3b05acbba83f4a564a30ad3339b",
+                      "sha256":  "9b722f99649482e5d83912368f66268e6844f14c549dce9dfd674747d625ffcf",
+                      "installed_sha256":  "9b722f99649482e5d83912368f66268e6844f14c549dce9dfd674747d625ffcf",
                       "state":  "installed"
                   },
                   {
@@ -989,20 +1061,32 @@
                   },
                   {
                       "path":  ".harness/scripts/powershell/harness-worktree.ps1",
-                      "sha256":  "74071499f55752b3cc4c402b8509777d9a963afc23aa419af9e23fa0122e70b5",
-                      "installed_sha256":  "74071499f55752b3cc4c402b8509777d9a963afc23aa419af9e23fa0122e70b5",
+                      "sha256":  "460d93b6ebb8aee0216d9f274d590ef348d9f37200ee6909c6d94aaae6ec8fd0",
+                      "installed_sha256":  "460d93b6ebb8aee0216d9f274d590ef348d9f37200ee6909c6d94aaae6ec8fd0",
+                      "state":  "installed"
+                  },
+                  {
+                      "path":  ".harness/scripts/powershell/harnessd.ps1",
+                      "sha256":  "cf15709bef9782627a58d45d76f7e33d524674d4076e9785ebb9d0d8db902771",
+                      "installed_sha256":  "cf15709bef9782627a58d45d76f7e33d524674d4076e9785ebb9d0d8db902771",
                       "state":  "installed"
                   },
                   {
                       "path":  ".harness/scripts/powershell/injection-scan.ps1",
-                      "sha256":  "754eb2ef793d052a2644ee41593c0c3c32ef4f86b0df3e61d957477168d8d01f",
-                      "installed_sha256":  "c91ddea0071cde8b5a8ebeb5900b36da01f71e446505e6d141f38f01d99b04f9",
+                      "sha256":  "b386832dac35eaccc6d5550fc18b345ae40fdc4298c544ab2476bd37f82dcdd2",
+                      "installed_sha256":  "b386832dac35eaccc6d5550fc18b345ae40fdc4298c544ab2476bd37f82dcdd2",
                       "state":  "installed"
                   },
                   {
                       "path":  ".harness/scripts/powershell/kpi-report.ps1",
-                      "sha256":  "fcb085199a4502ef1b8644dadb43ebc030197de789b2225f8bcf418bff20bd0c",
-                      "installed_sha256":  "250067efbdae8373255723362472fd5be01008a02bb312133ca968e4c391a891",
+                      "sha256":  "4fd28e349bb9928853029895ae1cd935123e9e57220e04a9b776cedd5bdcc86d",
+                      "installed_sha256":  "4fd28e349bb9928853029895ae1cd935123e9e57220e04a9b776cedd5bdcc86d",
+                      "state":  "installed"
+                  },
+                  {
+                      "path":  ".harness/scripts/powershell/lib-python.ps1",
+                      "sha256":  "480ab3f3aa9c736c7e9c1d3a273d5dad60b2db30ddb64f079f2097bce2bc9a5e",
+                      "installed_sha256":  "480ab3f3aa9c736c7e9c1d3a273d5dad60b2db30ddb64f079f2097bce2bc9a5e",
                       "state":  "installed"
                   },
                   {
@@ -1013,14 +1097,14 @@
                   },
                   {
                       "path":  ".harness/scripts/powershell/log-human.ps1",
-                      "sha256":  "39367f349be2814914287e6933147306351227769c6f8236df75248d7f0ee673",
-                      "installed_sha256":  "b64f9c35acae6ebf04ac9db3cd6a1bf4173f4706fb3da0c9db5b54556307f33d",
+                      "sha256":  "b8049b91b2872fed4026b5511773a34d8f1f355610a53462ee020ac32b1c5307",
+                      "installed_sha256":  "b8049b91b2872fed4026b5511773a34d8f1f355610a53462ee020ac32b1c5307",
                       "state":  "installed"
                   },
                   {
                       "path":  ".harness/scripts/powershell/push-telemetry.ps1",
-                      "sha256":  "ec930e91294a5507659b777412763120bac599f435729ba93e6153555e0b6583",
-                      "installed_sha256":  "39339b14f8cb1eceef90b7911a2578f442f39a1d0b4a445cad285514a2e5549b",
+                      "sha256":  "5af1747756de69e8450695c15e5cc736806acb2edb2ae3f479986638e677ed6c",
+                      "installed_sha256":  "5af1747756de69e8450695c15e5cc736806acb2edb2ae3f479986638e677ed6c",
                       "state":  "installed"
                   },
                   {
@@ -1031,8 +1115,8 @@
                   },
                   {
                       "path":  ".harness/scripts/powershell/rtm-check.ps1",
-                      "sha256":  "4b93c5272efbdee6c1a74436806b77474738b7873816434295c4ed19d49672f7",
-                      "installed_sha256":  "c505b734a5f106384b699a9493b09b5c1802c2d11008a61903b580320bf245a3",
+                      "sha256":  "a5b77a0976ef04ca362b75c70635be7839c53541a698d0fcd3d9e461860ff0b0",
+                      "installed_sha256":  "a5b77a0976ef04ca362b75c70635be7839c53541a698d0fcd3d9e461860ff0b0",
                       "state":  "installed"
                   },
                   {
@@ -1108,9 +1192,15 @@
                       "state":  "installed"
                   },
                   {
+                      "path":  ".harness/templates/gitignore.template",
+                      "sha256":  "c618b11a68e60474b655bffaed0c3eeb9026fc852adca89e606b1623476fde8b",
+                      "installed_sha256":  "c618b11a68e60474b655bffaed0c3eeb9026fc852adca89e606b1623476fde8b",
+                      "state":  "installed"
+                  },
+                  {
                       "path":  "CLAUDE.harness.md",
-                      "sha256":  "6c97182520e69e29a8a790464e9e450156c21c1b38d75c60a7f6609e22a63089",
-                      "installed_sha256":  "6c97182520e69e29a8a790464e9e450156c21c1b38d75c60a7f6609e22a63089",
+                      "sha256":  "1032c875dfb5e7a2dde6f4a295e6cbe34fb3c3dd990b0176e641906871adac17",
+                      "installed_sha256":  "1032c875dfb5e7a2dde6f4a295e6cbe34fb3c3dd990b0176e641906871adac17",
                       "state":  "installed"
                   },
                   {
@@ -1175,26 +1265,26 @@
                   },
                   {
                       "path":  "tools/harness-bundle/harness-verify.ps1",
-                      "sha256":  "86dd46780a89ff578f5edad4de1602d4cfb99e37bfdd895407909354b30e5128",
-                      "installed_sha256":  "e028b718a30b494820995343fcd0a4d9c195a5d13bee8eba11d79b1d0e7289aa",
+                      "sha256":  "5f09f32e096420632ca37f164995158e284c5715634dd2209e2be7e1c3294264",
+                      "installed_sha256":  "5f09f32e096420632ca37f164995158e284c5715634dd2209e2be7e1c3294264",
                       "state":  "installed"
                   },
                   {
                       "path":  "tools/harness-bundle/harness-verify.sh",
-                      "sha256":  "e1104110e9baa78375fb80536d8b2f4fab83c8ae1d4c1cd038dc7f359416b65c",
-                      "installed_sha256":  "e1104110e9baa78375fb80536d8b2f4fab83c8ae1d4c1cd038dc7f359416b65c",
+                      "sha256":  "8223a7d49627d6fa55325519f56fa37b673948c4e7317bcba5257ca86d624dae",
+                      "installed_sha256":  "8223a7d49627d6fa55325519f56fa37b673948c4e7317bcba5257ca86d624dae",
                       "state":  "installed"
                   },
                   {
                       "path":  "tools/harness-bundle/install.ps1",
-                      "sha256":  "e0944e042f2c88c4c25178c16bfd5649aabfa76559e80241f4940a01ecb00997",
-                      "installed_sha256":  "e0944e042f2c88c4c25178c16bfd5649aabfa76559e80241f4940a01ecb00997",
+                      "sha256":  "b8ce94a8cc10bc489bc938e90d91b89ea64415cd72c7fbf3de9c7a5fb226e817",
+                      "installed_sha256":  "b8ce94a8cc10bc489bc938e90d91b89ea64415cd72c7fbf3de9c7a5fb226e817",
                       "state":  "installed"
                   },
                   {
                       "path":  "tools/harness-bundle/install.sh",
-                      "sha256":  "b72eed714b35aca1dcd19640ff07e2d9999fd55dc3965b26062b6110591abc62",
-                      "installed_sha256":  "b72eed714b35aca1dcd19640ff07e2d9999fd55dc3965b26062b6110591abc62",
+                      "sha256":  "f2858f183e1335103bb437425ab819fbd9f808e41ad8f81de2f1eaa137e0b96e",
+                      "installed_sha256":  "f2858f183e1335103bb437425ab819fbd9f808e41ad8f81de2f1eaa137e0b96e",
                       "state":  "installed"
                   },
                   {

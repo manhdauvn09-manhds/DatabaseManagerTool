@@ -220,6 +220,24 @@ def normalize_rel(rel):
     return n
 
 
+def rel_to_root(target, root):
+    """B-134: `target` relative to `root`, whatever separators, case or `..` it was spelled with.
+
+    The guards used a raw string prefix test against a backslash root, so the same file
+    written as `E:/proj/.harness/control/x` kept its absolute form and no anchored glob
+    (`.harness/control/**`, `.claude/settings.json`) could match it. A path outside the
+    root, and a relative one, come back normalised but otherwise as they were -- a sibling
+    `E:/proj2` is not inside `E:/proj`. Returns "" for the root itself."""
+    t = posixpath.normpath(str(target).replace("\\", "/"))
+    r = posixpath.normpath(str(root).replace("\\", "/")).rstrip("/")
+    tl, rl = t.lower(), r.lower()
+    if tl == rl:
+        return ""
+    if r and tl.startswith(rl + "/"):
+        return t[len(r) + 1:]
+    return t[2:] if t.startswith("./") else t
+
+
 def match(rel, rules):
     """Return (delta, rule_id, reason). Highest delta wins; exclusions beat globs."""
     best = (0, None, "")
@@ -327,6 +345,14 @@ def ask_portal(root, rel, rule, tool, tool_input):
         # approval.  The shared key is the legacy fallback only (read lazily: no credential
         # means no extra file read on the credential path).
         facts = _checkout_facts()
+        # portal-url-khong-ep-https: portal-sync.json is committed; no header goes to a URL that
+        # is not https or not the origin this machine enrolled against. F2 stays denied then.
+        if facts:
+            ok, why = facts.check_portal_url(root, str(cfg["portal_url"]))
+        else:
+            ok, why = bool(re.match(r"(?i)^(https://[^/@\s]+|http://(localhost|127\.0\.0\.1|\[::1\]|[^/:@\s]+\.localhost)(:\d+)?(/|$))", str(cfg["portal_url"]))), "portal_url is not https:// (plain http only to a loopback host)"
+        if not ok:
+            return out("unreachable", "credential not sent: " + why)
         cred = facts.checkout_auth(root) if facts else {}
         key = ""
         if not cred:

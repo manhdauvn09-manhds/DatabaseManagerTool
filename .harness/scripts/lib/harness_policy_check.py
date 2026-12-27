@@ -107,6 +107,12 @@ PRUNE_DIRS = {"node_modules", "__pycache__", ".venv", "dist", "build",
               ".git", "venv", ".vite", ".next", ".pytest_cache", ".mypy_cache",
               "vendor", "site-packages", ".tox", ".gradle"}
 
+# B-129: the C17 scratch folders, as exact paths from the project root. Every
+# session must put scratch and pytest's basetemp there, both are git-ignored by
+# the managed block, and a fixture .ps1 left in one failed ship 1.8.37 (10-12).
+# Paths, not names: a project's own `tmp/` or `x/.harness/tmp` is still scanned.
+PRUNE_REL = {".pytest-tmp", ".harness/tmp"}
+
 
 # Test trees, by directory name or by file name. Both forms are needed: pytest
 # finds `tests/foo.py` and `src/pkg/test_foo.py` alike, and jest finds
@@ -138,6 +144,9 @@ def walk_ext(root, exts):
     found = []
     for dirpath, dirs, files in os.walk(root):
         dirs[:] = [d for d in dirs if d not in PRUNE_DIRS]
+        rel_dir = os.path.relpath(dirpath, root).replace("\\", "/")
+        rel_dir = "" if rel_dir == "." else rel_dir + "/"
+        dirs[:] = [d for d in dirs if rel_dir + d not in PRUNE_REL]
         # A nested `.git` means a submodule, a vendored checkout or an agent
         # worktree -- a different repo, governed by its own .gitattributes.
         # Counting it here double-reports this project's own files under a path
@@ -619,7 +628,10 @@ def check_baseline_denies_covered(root):
                 continue  # same fail-open as the guard and the golden runner
         return out
 
-    have = compiled(G._load_deny_patterns(root))
+    # B-133: the guards also apply the bundle-owned command-deny-baseline.json, so a case
+    # it blocks IS covered -- leaving it out here reported nine covered cases as missing.
+    extra = getattr(G, "_load_baseline_patterns", lambda _r: [])(root)
+    have = compiled(list(G._load_deny_patterns(root)) + list(extra))
     shipped_p = rp + ".new"
     shipped = compiled(G._load_deny_patterns(root, shipped_p)) if os.path.isfile(shipped_p) else []
     missing = []
