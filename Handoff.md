@@ -5,6 +5,16 @@
 
 ## NOW
 
+### 28/12/2026: CI tren main do tu 11/11 (it nhat) - da sua trong PR, chua deploy
+
+- **Trieu chung**: 2 test trong `serverKeyStore.test.ts` hong tren GitHub (job `Unit tests`
+  va `Project test suite`), may Windows va root thi xanh.
+- **Nguyen nhan**: `serverKeyStore.ts` doc `SERVER_KEYPAIR_PATH` mot lan luc import. Import
+  chay truoc `beforeEach`, nen test ghi vao `/data` that thay vi thu muc tam; runner khong
+  co quyen ghi `/data` nen keypair khong duoc luu.
+- **Sua**: doc bien moi truong moi lan dung (`keypairPath()`), them 1 test. 245/245 pass.
+- **Production khong doi hanh vi**: bien nay co san truoc khi app chay. Khong can deploy gap.
+
 ### 0. Next 14.2.35 -> 15.5.31 + Node 22.24.0 — DA DEPLOY 2026-12-17
 
 **Deploy 2026-12-17 17:57:32 +09:00** (owner chay script), sha `d8178ca`.

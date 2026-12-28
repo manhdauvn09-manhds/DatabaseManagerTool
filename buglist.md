@@ -11,10 +11,29 @@
 
 | # | Vấn đề | Mức | Trạng thái | Ngày |
 |---|---|---|---|---|
+| [B-02](#b-02) | CI trên `main` đỏ: test keypair ghi vào `/data` thật thay vì thư mục tạm | 🟠 Vừa | ✅ Fixed | 2026-12-28 |
 | [B-01](#b-01) | (ví dụ) mô tả ngắn gọn vấn đề | 🟡 Thấp | ⬜ Mở | <YYYY-MM-DD> |
 
 <!-- Mức: 🔴 Cao · 🟠 Vừa · 🟡 Thấp -->
 <!-- Trạng thái: ✅ Fixed · ⏳ Đang xử lý · ⬜ Mở / CHƯA FIX · ⬜ Giới hạn đã biết -->
+
+---
+
+<a id="b-02"></a>
+## B-02 — CI trên `main` đỏ vì test keypair ghi vào `/data` thật ✅ FIXED
+
+**Tóm tắt.** Mọi lượt CI từ 11/11 đến 28/12 đều đỏ, nên lỗi mới (nếu có) bị che mất.
+
+**Chi tiết.** Commit `0f95c6d`, `d8178ca`, `5d8535c`, `8baf059`: 2 test của `serverKeyStore.test.ts`
+hỏng trên GitHub (`keyId survives a simulated restart`, `password encrypted with old public key`).
+
+**Nguyên nhân.** `serverKeyStore.ts` đọc `SERVER_KEYPAIR_PATH` một lần lúc import. Import chạy trước
+`beforeEach`, nên đường dẫn tạm của test bị bỏ qua và keypair ghi vào `/data/server-keypair.json`.
+Runner không có quyền ghi `/data`; máy Windows và user root thì ghi được nên test vẫn xanh.
+
+**Cách fix.** Đọc biến môi trường mỗi lần dùng (`keypairPath()`), thêm test kiểm file nằm đúng đường dẫn đã đặt.
+
+**Verify.** Chạy bằng user không phải root: bản cũ hỏng, bản mới đạt; cả bộ 245/245, type-check và lint sạch.
 
 ---
 
