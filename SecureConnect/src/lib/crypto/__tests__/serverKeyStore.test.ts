@@ -1,5 +1,5 @@
 import { describe, test, expect, beforeEach, afterEach } from "vitest";
-import { mkdtemp, rm } from "node:fs/promises";
+import { access, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { getOrCreateServerKey, decryptBase64RSAOAEP, _resetServerKeyCache } from "../serverKeyStore";
@@ -36,6 +36,11 @@ async function encryptWithPublic(publicJwk: JsonWebKey, plaintext: string): Prom
 }
 
 describe("serverKeyStore persistence", () => {
+  test("writes the keypair to SERVER_KEYPAIR_PATH even when it is set after import", async () => {
+    await getOrCreateServerKey();
+    await expect(access(process.env.SERVER_KEYPAIR_PATH!)).resolves.toBeUndefined();
+  });
+
   test("keyId survives a simulated restart (persisted + reloaded)", async () => {
     const k1 = await getOrCreateServerKey();
     _resetServerKeyCache();           // simulate process restart

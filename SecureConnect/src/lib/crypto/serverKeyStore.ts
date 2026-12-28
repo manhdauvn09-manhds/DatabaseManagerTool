@@ -16,7 +16,13 @@ import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { dirname } from "node:path";
 import { encryptForUser, decryptForUser, isVaultConfigured, type ServerVaultBlob } from "./serverVault";
 
-const KEYPAIR_PATH = process.env.SERVER_KEYPAIR_PATH || "/data/server-keypair.json";
+const DEFAULT_KEYPAIR_PATH = "/data/server-keypair.json";
+// Read on every use, not once at import: ES imports are hoisted, so a value captured
+// at module load ignores a SERVER_KEYPAIR_PATH that is set afterwards (tests wrote to
+// the real /data path because of this, and failed wherever /data is not writable).
+function keypairPath(): string {
+  return process.env.SERVER_KEYPAIR_PATH || DEFAULT_KEYPAIR_PATH;
+}
 // Fixed pseudo-identity for HKDF info — namespaced so it can never collide with a
 // real user email (which always contains '@').
 const SYSTEM_IDENTITY = "__system__:rsa-keypair";
@@ -57,7 +63,7 @@ async function loadPersisted(): Promise<CachedKey | null> {
   if (!isVaultConfigured()) return null;
   let raw: string;
   try {
-    raw = await readFile(KEYPAIR_PATH, "utf8");
+    raw = await readFile(keypairPath(), "utf8");
   } catch (e) {
     if ((e as NodeJS.ErrnoException).code !== "ENOENT") {
       // eslint-disable-next-line no-console
@@ -86,8 +92,9 @@ async function persist(keyId: string, publicJwk: JsonWebKey, privateKey: CryptoK
     const privateJwk = (await crypto.subtle.exportKey("jwk", privateKey)) as JsonWebKey;
     const payload: PersistedShape = { keyId, publicJwk, privateJwk };
     const blob = encryptForUser(SYSTEM_IDENTITY, JSON.stringify(payload));
-    await mkdir(dirname(KEYPAIR_PATH), { recursive: true });
-    await writeFile(KEYPAIR_PATH, JSON.stringify(blob), { mode: 0o600, encoding: "utf8" });
+    const path = keypairPath();
+    await mkdir(dirname(path), { recursive: true });
+    await writeFile(path, JSON.stringify(blob), { mode: 0o600, encoding: "utf8" });
   } catch (e) {
     // Non-fatal: app still works with the in-memory key, just won't survive restart.
     // eslint-disable-next-line no-console
